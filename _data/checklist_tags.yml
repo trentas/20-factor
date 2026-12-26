@@ -1,0 +1,95 @@
+# Vocabulary for the tags that end each Compliance Checklist item, for example:
+#
+#   - [ ] Agent purchases run under scoped, expiring mandates `core` `if:payments`
+#
+# The build fails on a tag that is not listed here (_plugins/compliance_checklist.rb),
+# and the self-assessment takes its labels and scope questions from this file.
+# Tags are not part of an item's wording: changing them keeps saved answers.
+
+# Exactly one per item: how strong the rule is.
+levels:
+  - key: core
+    label: Core
+    meaning: A rule of the methodology. An application it applies to has a gap until it is met.
+  - key: recommended
+    label: Recommended
+    meaning: The default practice. Skip it only for a reason you can state.
+  - key: optional
+    label: Optional
+    meaning: Worth doing where the situation calls for it. Never a gap, and left out of coverage.
+
+# `if:<key>` — the item applies only to applications with this characteristic.
+# An item with several applies when all of them hold. `requires` lists the
+# characteristics this one depends on: without them it cannot hold either.
+traits:
+  - key: ai
+    label: AI models
+    question: Calls a language, embedding, or other AI model.
+  - key: agents
+    label: Agents
+    question: A model chooses tools or actions in a loop.
+    requires: [ai]
+  - key: multi-agent
+    label: Multiple agents
+    question: Agents delegate to other agents, inside or across organizations.
+    requires: [agents]
+  - key: mcp
+    label: MCP
+    question: Tools reach agents through Model Context Protocol servers.
+    requires: [agents]
+  - key: memory
+    label: Agent memory
+    question: Agents remember across sessions.
+    requires: [agents]
+  - key: computer-use
+    label: Computer use
+    question: Agents operate a browser or desktop.
+    requires: [agents]
+  - key: payments
+    label: Agent purchases
+    question: Agents can buy or pay on someone's behalf.
+    requires: [agents]
+  - key: long-running
+    label: Long-running runs
+    question: Agent runs or AI workflows outlive one request — minutes to days, or pauses for approval.
+    requires: [ai]
+  - key: rag
+    label: Retrieval (RAG)
+    question: Answers draw on retrieved documents, embeddings, or a vector store.
+    requires: [ai]
+  - key: multimodal
+    label: Multimodal
+    question: Accepts or generates images, audio, video, or documents.
+    requires: [ai]
+  - key: voice
+    label: Voice / realtime
+    question: Holds real-time spoken conversations.
+    requires: [ai]
+  - key: self-hosted
+    label: Self-hosted inference
+    question: Runs model weights on its own GPUs or serving engine.
+    requires: [ai]
+  - key: fine-tuning
+    label: Fine-tuning
+    question: Fine-tunes, distills, or trains models.
+    requires: [ai]
+  - key: personal-data
+    label: Personal data
+    question: Processes personal data.
+  - key: eu
+    label: EU market
+    question: Offered or used in the European Union.
+  - key: eu-high-risk
+    label: EU high-risk AI
+    question: Classified as high-risk under the EU AI Act.
+    requires: [ai, eu]
+  - key: ai-dev
+    label: AI-assisted development
+    question: The team builds it with AI coding assistants or coding agents.
+
+# `legal:<key>` — the item is a legal obligation in this jurisdiction; its text names the law.
+jurisdictions:
+  - key: eu
+    label: EU law
+  - key: br
+    label: Brazilian law

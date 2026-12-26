@@ -341,6 +341,76 @@ nav: false
   }
   .tfa-checklist li.is-na label { text-decoration: line-through; opacity: 0.45; }
   .tfa-checklist li.is-na input[type="checkbox"] { opacity: 0.3; cursor: not-allowed; }
+  .tfa-checklist li.is-out label { opacity: 0.45; cursor: default; }
+  .tfa-checklist li.is-out input[type="checkbox"] { opacity: 0.3; cursor: not-allowed; }
+  .tfa-checklist li.is-out .tfa-na { visibility: hidden; }
+  #factorList.is-core-only .tfa-checklist li:not([data-level="core"]) { display: none; }
+
+  /* Level, condition, and jurisdiction of an item */
+  .tfa-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.3rem; }
+  .tfa-chip {
+    display: inline-block;
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.1rem 0.4rem;
+    border: 1px solid var(--global-divider-color);
+    color: var(--global-text-color-light);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .tfa-chip.is-core {
+    background: var(--global-text-color);
+    border-color: var(--global-text-color);
+    color: var(--global-bg-color);
+  }
+  .tfa-chip.is-recommended { border-color: var(--global-text-color-light); }
+  .tfa-chip.is-optional { border-style: dashed; }
+  .tfa-chip.is-legal { border-color: #b45309; color: #b45309; }
+  .tfa-chip.is-if { text-transform: none; letter-spacing: 0.02em; font-weight: 500; }
+
+  /* What the tags mean */
+  .tfa-guide { max-width: 44rem; margin: 0 0 1.5rem; scroll-margin-top: 5rem; }
+  .tfa-guide ul { list-style: none; padding: 0; margin: 0; }
+  .tfa-guide li { padding: 0.3rem 0; font-size: 0.94rem; line-height: 1.55; }
+  .tfa-guide .tfa-chip { margin-right: 0.45rem; }
+
+  /* Scope */
+  .tfa-scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 0.15rem 1.75rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--global-divider-color);
+    border-bottom: 1px solid var(--global-divider-color);
+  }
+  .tfa-scope-item {
+    display: grid;
+    grid-template-columns: 1.2rem 1fr;
+    column-gap: 0.55rem;
+    align-items: flex-start;
+    padding: 0.4rem 0;
+    margin: 0;
+    cursor: pointer;
+    font-size: 0.92rem;
+    line-height: 1.4;
+    color: var(--global-text-color);
+  }
+  .tfa-scope-item input {
+    margin-top: 0.2rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    accent-color: var(--global-text-color);
+    cursor: pointer;
+  }
+  .tfa-scope-item small {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--global-text-color-light);
+  }
+  .tfa-scope-item.is-locked { opacity: 0.5; cursor: not-allowed; }
+  .tfa-scope-item.is-locked input { cursor: not-allowed; }
   .tfa-na {
     font-size: 0.62rem;
     font-weight: 600;
@@ -435,15 +505,27 @@ nav: false
 
 <p class="tfa-eyebrow">How to use</p>
 <p class="tfa-section-intro">
-  Tick the items you have in place, and mark items that don't apply as <strong>N/A</strong>. Each factor shows its
-  <em>declared coverage</em>: the share of its applicable items you ticked. This is a self-assessment, not a measured
-  maturity level — it says nothing about evidence or how well a control works. N/A items are left out, and a factor
-  whose items are all N/A has no score and is left out of the totals.
+  Set the scope of your application, then tick the items you have in place. Items outside the scope are left out;
+  mark any other item that doesn't apply as <strong>N/A</strong>. Each factor shows its <em>declared coverage</em>:
+  the share of its applicable core and recommended items you ticked. This is a self-assessment, not a measured
+  maturity level — it says nothing about evidence or how well a control works. A factor with nothing applicable has
+  no score and is left out of the totals.
 </p>
 <p class="tfa-section-intro">
   Answers are saved in your browser and tied to the exact wording of each item. When an item is reworded, its answer
   is kept but marked for review until you confirm it. Export the JSON to share or back up.
 </p>
+
+<div class="tfa-guide" id="checklist-tags">
+  <p class="tfa-section-label">What the tags mean</p>
+  <ul>
+    {%- for level in site.data.checklist_tags.levels %}
+    <li><span class="tfa-chip is-{{ level.key }}">{{ level.label }}</span>{{ level.meaning }}</li>
+    {%- endfor %}
+    <li><span class="tfa-chip is-if">if: …</span>The item applies only to applications with that characteristic. Factor pages write it as <code>if:agents</code>; here you set it once, under Scope.</li>
+    <li><span class="tfa-chip is-legal">… law</span>A legal obligation in that jurisdiction; the item names the law. Factor pages write it as <code>legal:eu</code>.</li>
+  </ul>
+</div>
 
 <hr class="tfa-rule">
 
@@ -451,6 +533,15 @@ nav: false
 <div class="tfa-profile" id="profileBar"></div>
 <div class="tfa-compare" id="comparePanel"></div>
 <div class="tfa-review" id="reviewBar" role="status"></div>
+
+<hr class="tfa-rule">
+
+<p class="tfa-section-label">Scope</p>
+<p class="tfa-section-intro">
+  Untick what this application doesn't have. Items that depend on it are left out of the checklist and the totals,
+  and their answers are kept in case the scope changes.
+</p>
+<div class="tfa-scope" id="scopePanel"></div>
 
 <hr class="tfa-rule">
 
@@ -479,6 +570,7 @@ nav: false
   <button class="tfa-link" type="button" onclick="resetAll()">Reset all &rarr;</button>
   <button class="tfa-link" type="button" onclick="expandAll()">Expand all &rarr;</button>
   <button class="tfa-link" type="button" onclick="collapseAll()">Collapse all &rarr;</button>
+  <button class="tfa-link" type="button" id="coreOnlyBtn" aria-pressed="false" onclick="toggleCoreOnly()">Core items only</button>
 </nav>
 
 <main id="factorList"></main>
@@ -497,15 +589,21 @@ const FACTORS = [
     tier: {{ project.tier_slug | jsonify }},
     items: [
       {%- for entry in project.compliance_entries %}
-      { id: {{ entry.id | jsonify }}, text: {{ entry.text | jsonify }} }{% unless forloop.last %},{% endunless %}
+      { id: {{ entry.id | jsonify }}, text: {{ entry.text | jsonify }}, level: {{ entry.level | jsonify }}, when: {{ entry.when | jsonify }}, legal: {{ entry.legal | jsonify }} }{% unless forloop.last %},{% endunless %}
       {%- endfor %}
     ]
   }{% unless forloop.last %},{% endunless %}
 {%- endfor %}
 ];
 
-// Changes whenever any checklist item is added, removed, or reworded.
+// Changes whenever any checklist item is added, removed, reworded, or retagged.
 const CATALOG_VERSION = {{ site.data.checklist_catalog.version | jsonify }};
+
+// Levels, scope characteristics, and jurisdictions, from _data/checklist_tags.yml.
+const TAGS = {{ site.data.checklist_tags | jsonify }};
+const LEVEL_LABEL = new Map(TAGS.levels.map(l => [l.key, l.label]));
+const TRAIT_BY_KEY = new Map(TAGS.traits.map(t => [t.key, t]));
+const LAW_LABEL = new Map(TAGS.jurisdictions.map(j => [j.key, j.label]));
 
 const TIERS = {
   foundation:   { label: "Tier 1 — Foundation",   color: "#2563eb", factors: [1,2,3,4],          range: "Factors 1 – 4"  },
@@ -548,10 +646,35 @@ const FACTOR_BY_NUM = new Map(FACTORS.map(f => [f.num, f]));
 const ITEM_BY_ID = new Map();
 for (const f of FACTORS) f.items.forEach((item, i) => ITEM_BY_ID.set(item.id, { factor: f.num, index: i }));
 
+// --- Comparing two wordings of an item ---
+// An answer recorded for a wording that no longer exists is offered for review on the
+// item that reads most like it — never on whatever now sits at its old position.
+const SAME_ITEM = 0.45;   // set from the checklist's own history: rewordings score above it, unrelated items below
+const FILLER_WORDS = new Set(("the and for with are from that this its not than into via per each every any all " +
+  "where when which who their them they has have had can only also").split(" "));
+
+function wordSet(text) {
+  return new Set(String(text).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ")
+    .filter(w => w.length > 2 && !FILLER_WORDS.has(w))
+    .map(w => w.replace(/ies$/, "y").replace(/(ing|ed|es|s)$/, "")));
+}
+
+// 0 to 1: the words two wordings share, over the average size of the two sets.
+function similarity(a, b) {
+  if (!a.size || !b.size) return 0;
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  return (2 * shared) / (a.size + b.size);
+}
+
+const ITEM_WORDS = new Map();
+for (const f of FACTORS) for (const item of f.items) ITEM_WORDS.set(item.id, wordSet(item.text));
+
 let notices = [];
 let storageWarned = false;
 let compareMode = false;
 let compareSelected = new Set();
+let coreOnly = false;
 let radarChart = null;
 const resolveCache = new Map();
 let db = null;   // assigned after loadDB(), which may post notices before it returns
@@ -603,7 +726,8 @@ function loadDB() {
   return createFreshDB();
 }
 
-function newProfile(name) { return { name, answers: {} }; }
+// off: keys of the characteristics this application does not have (see Scope).
+function newProfile(name) { return { name, answers: {}, off: [] }; }
 
 function createFreshDB() {
   const id = genId();
@@ -638,6 +762,13 @@ function cleanAnswer(a) {
 
 function isAnswerKey(key) { return /^[A-Za-z0-9:._-]{1,64}$/.test(key); }
 
+// A stored scope: unknown keys are dropped, so a characteristic removed from the
+// vocabulary cannot break a saved profile.
+function cleanOff(value) {
+  if (!Array.isArray(value)) return [];
+  return TAGS.traits.map(t => t.key).filter(key => value.includes(key));
+}
+
 function validateDB(d) {
   if (!d.profiles || typeof d.profiles !== "object") return null;
   const profiles = {};
@@ -649,7 +780,7 @@ function validateDB(d) {
       if (!answer || !isAnswerKey(key)) return null;
       answers[key] = answer;
     }
-    profiles[safeProfileId(id)] = { name: cleanName(p.name) || "Untitled", answers };
+    profiles[safeProfileId(id)] = { name: cleanName(p.name) || "Untitled", answers, off: cleanOff(p.off) };
   }
   const ids = Object.keys(profiles);
   if (!ids.length) return null;
@@ -688,7 +819,7 @@ function migrateLegacyDB(parsed) {
     if (!p || typeof p !== "object") return null;
     const answers = legacyStateToAnswers(p.state || {});
     if (!answers) return null;
-    profiles[safeProfileId(id)] = { name: cleanName(p.name) || "Untitled", answers };
+    profiles[safeProfileId(id)] = { name: cleanName(p.name) || "Untitled", answers, off: [] };
   }
   const ids = Object.keys(profiles);
   if (!ids.length) return null;
@@ -702,8 +833,8 @@ function profileIds() { return Object.keys(db.profiles); }
 
 // Match a profile's stored answers to the current checklist.
 //   confirmed: item id -> "done" | "na", recorded for this exact wording
-//   pending:   item id -> stored answer recorded for an earlier wording at the same position
-//   orphaned:  stored answers that match neither an item nor a free position
+//   pending:   item id -> stored answer recorded for an earlier wording of that item
+//   orphaned:  stored answers whose item is gone
 function resolvedFor(profileId) {
   if (resolveCache.has(profileId)) return resolveCache.get(profileId);
   const confirmed = new Map();
@@ -714,15 +845,64 @@ function resolvedFor(profileId) {
     if (ITEM_BY_ID.has(key)) confirmed.set(key, a.s);
     else stale.push({ key, ...a });
   }
+
+  // An answer that kept its wording goes to the unanswered item in the same factor that
+  // reads most like it, best matches first; between equal matches, the nearest position.
+  const matches = [];
   for (const a of stale) {
     const factor = FACTOR_BY_NUM.get(a.f);
-    const item = factor && factor.items[a.i];
+    if (!factor || a.t === null) continue;
+    const words = wordSet(a.t);
+    factor.items.forEach((item, i) => {
+      if (confirmed.has(item.id)) return;
+      const score = similarity(words, ITEM_WORDS.get(item.id));
+      if (score >= SAME_ITEM) matches.push({ a, item, score, moved: Math.abs(i - a.i) });
+    });
+  }
+  matches.sort((x, y) => y.score - x.score || x.moved - y.moved);
+  const placed = new Set();
+  for (const m of matches) {
+    if (placed.has(m.a.key) || pending.has(m.item.id)) continue;
+    pending.set(m.item.id, m.a);
+    placed.add(m.a.key);
+  }
+
+  // An answer from before wordings were stored has only its position to go by.
+  for (const a of stale) {
+    if (placed.has(a.key)) continue;
+    const factor = FACTOR_BY_NUM.get(a.f);
+    const item = a.t === null && factor ? factor.items[a.i] : null;
     if (item && !confirmed.has(item.id) && !pending.has(item.id)) pending.set(item.id, a);
     else orphaned.push(a);
   }
   const result = { confirmed, pending, orphaned };
   resolveCache.set(profileId, result);
   return result;
+}
+
+// --- Scope ---
+// A profile lists the characteristics its application does not have. A new profile, or
+// one saved before scope existed, lists none: every item is in scope until narrowed.
+function offSet(profileId = db.activeProfile) { return new Set(db.profiles[profileId].off || []); }
+
+// A characteristic holds when it is not switched off and everything it requires holds.
+function traitOn(key, off) {
+  const trait = TRAIT_BY_KEY.get(key);
+  if (!trait || off.has(key)) return false;
+  return (trait.requires || []).every(required => traitOn(required, off));
+}
+
+function inScope(item, off) { return item.when.every(key => traitOn(key, off)); }
+
+function setTrait(key, on) {
+  if (!TRAIT_BY_KEY.has(key)) return;
+  const off = offSet();
+  if (on) off.delete(key); else off.add(key);
+  activeProfile().off = TAGS.traits.map(t => t.key).filter(k => off.has(k));
+  saveDB();
+  renderScopePanel();
+  rerenderFactors();
+  update();
 }
 
 // "done" | "na" | null for confirmed answers; pending answers don't count until confirmed.
@@ -736,32 +916,47 @@ function pendingFor(factorNum, i, profileId = db.activeProfile) {
   return resolvedFor(profileId).pending.get(item.id) || null;
 }
 
+// Coverage counts the core and recommended items that are in scope and not N/A.
+// Optional items can be ticked but never count for or against it; core items are
+// also reported on their own.
+const COUNTS = ["done", "applicable", "na", "pending", "outOfScope", "coreDone", "coreApplicable", "optionalDone", "optionalTotal"];
+
+function withCoverage(s) {
+  s.coverage = s.applicable ? s.done / s.applicable : null;
+  s.coreCoverage = s.coreApplicable ? s.coreDone / s.coreApplicable : null;
+  return s;
+}
+
 function factorStats(factorNum, profileId = db.activeProfile) {
   const r = resolvedFor(profileId);
+  const off = offSet(profileId);
   const factor = FACTOR_BY_NUM.get(factorNum);
-  let done = 0, na = 0, pending = 0;
+  const s = { total: factor.items.length };
+  for (const key of COUNTS) s[key] = 0;
   for (const item of factor.items) {
-    const s = r.confirmed.get(item.id);
-    if (s === "done") done++;
-    else if (s === "na") na++;
-    else if (r.pending.has(item.id)) pending++;
+    const status = r.confirmed.get(item.id);
+    if (!status && r.pending.has(item.id)) s.pending++;
+    if (!inScope(item, off)) { s.outOfScope++; continue; }
+    if (status === "na") { s.na++; continue; }
+    const done = status === "done" ? 1 : 0;
+    if (item.level === "optional") { s.optionalTotal++; s.optionalDone += done; continue; }
+    s.applicable++;
+    s.done += done;
+    if (item.level === "core") { s.coreApplicable++; s.coreDone += done; }
   }
-  const applicable = factor.items.length - na;
-  return { done, na, pending, applicable, total: factor.items.length, coverage: applicable ? done / applicable : null };
+  return withCoverage(s);
 }
 
 // Item-weighted totals; factors with nothing applicable add nothing.
 function totalStats(factorNums, profileId = db.activeProfile) {
-  const t = { done: 0, applicable: 0, pending: 0, naFactors: 0 };
+  const t = { naFactors: 0 };
+  for (const key of COUNTS) t[key] = 0;
   for (const num of factorNums) {
     const s = factorStats(num, profileId);
-    t.done += s.done;
-    t.applicable += s.applicable;
-    t.pending += s.pending;
+    for (const key of COUNTS) t[key] += s[key];
     if (s.applicable === 0) t.naFactors++;
   }
-  t.coverage = t.applicable ? t.done / t.applicable : null;
-  return t;
+  return withCoverage(t);
 }
 
 function percent(coverage) { return coverage === null ? null : Math.round(coverage * 100); }
@@ -852,6 +1047,7 @@ function switchProfile(id) {
   db.activeProfile = id;
   saveDB();
   renderProfileBar();
+  renderScopePanel();
   renderFactors();
   update();
 }
@@ -870,6 +1066,7 @@ function exportData() {
     catalogVersion: CATALOG_VERSION,
     name: profile.name,
     exportedAt: new Date().toISOString(),
+    outOfScope: [...(profile.off || [])],
     answers: Object.entries(profile.answers).map(([id, a]) => ({
       id, factor: a.f, index: a.i, status: a.s, text: a.t, answeredAt: a.at || null
     }))
@@ -908,6 +1105,16 @@ function importV2(data) {
   return answers;
 }
 
+// The scope is optional in a file: exports made before it existed have none.
+function importScope(data) {
+  if (data.outOfScope === undefined) return [];
+  const keys = data.outOfScope;
+  if (!Array.isArray(keys) || keys.length > 100 || !keys.every(k => typeof k === "string" && /^[a-z0-9-]{1,40}$/.test(k))) {
+    throw new Error("the file's scope list is malformed.");
+  }
+  return cleanOff(keys);
+}
+
 // Version 1 files stored positions only, so their answers are carried over for review.
 function importV1(data) {
   if (!data.factors || typeof data.factors !== "object") throw new Error("the file has no factors.");
@@ -940,8 +1147,8 @@ function parseImport(text) {
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("the file is not an assessment export.");
   const name = cleanName(data.name);
   if (!name) throw new Error("the file has no application name.");
-  if (data.version === EXPORT_VERSION) return { name, answers: importV2(data) };
-  if (data.version === LEGACY_EXPORT_VERSION) return { name, answers: importV1(data) };
+  if (data.version === EXPORT_VERSION) return { name, answers: importV2(data), off: importScope(data) };
+  if (data.version === LEGACY_EXPORT_VERSION) return { name, answers: importV1(data), off: [] };
   throw new Error(`unsupported file version ${JSON.stringify(String(data.version).slice(0, 40))}.`);
 }
 
@@ -950,7 +1157,7 @@ function importFromText(text) {
   let parsed;
   try { parsed = parseImport(text); } catch (err) { alert(`Could not import: ${err.message}`); return false; }
   const id = genId();
-  db.profiles[id] = { name: parsed.name, answers: parsed.answers };
+  db.profiles[id] = { name: parsed.name, answers: parsed.answers, off: parsed.off };
   db.activeProfile = id;
   saveDB();
   fullRender();
@@ -1005,6 +1212,7 @@ function dismissNotices() {
 }
 
 function showPending() {
+  setCoreOnly(false);   // an answer to review may sit on an item the filter hides
   let first = null;
   for (const factor of FACTORS) {
     if (factorStats(factor.num).pending) {
@@ -1065,6 +1273,37 @@ function renderProfileBar() {
   `;
 }
 
+function renderScopePanel() {
+  const panel = document.getElementById("scopePanel");
+  if (!panel) return;
+  const off = offSet();
+  panel.innerHTML = TAGS.traits.map(t => {
+    const missing = (t.requires || []).filter(required => !traitOn(required, off));
+    const locked = missing.length > 0;
+    const on = !locked && !off.has(t.key);
+    const note = locked
+      ? `Needs ${missing.map(key => TRAIT_BY_KEY.get(key).label).join(" and ")}`
+      : t.question;
+    return `<label class="tfa-scope-item ${locked ? "is-locked" : ""}">
+      <input type="checkbox" id="scope-${escapeHtml(t.key)}" ${on ? "checked" : ""} ${locked ? "disabled" : ""} onchange="setTrait('${escapeHtml(t.key)}', this.checked)">
+      <span>${escapeHtml(t.label)}<small>${escapeHtml(note)}</small></span>
+    </label>`;
+  }).join("");
+}
+
+function setCoreOnly(on) {
+  coreOnly = on;
+  const list = document.getElementById("factorList");
+  const button = document.getElementById("coreOnlyBtn");
+  if (list) list.classList.toggle("is-core-only", on);
+  if (button) {
+    button.classList.toggle("is-active", on);
+    button.setAttribute("aria-pressed", String(on));
+  }
+}
+
+function toggleCoreOnly() { setCoreOnly(!coreOnly); }
+
 function renderComparePanel() {
   const panel = document.getElementById("comparePanel");
   if (!compareMode) { panel.classList.remove("is-open"); return; }
@@ -1097,14 +1336,33 @@ function badgeHtml(stats) {
   return `<span class="tfa-badge-dot" style="background:${coverageColor(stats.coverage)}"></span>${badgeText(stats)}`;
 }
 
+function coreText(stats) { return `core ${stats.coreDone}/${stats.coreApplicable}`; }
+
 function scoreText(stats) {
-  return stats.pending ? `${stats.done}/${stats.applicable} · ${stats.pending} to review` : `${stats.done}/${stats.applicable}`;
+  const parts = [`${stats.done}/${stats.applicable}`];
+  if (stats.coreApplicable) parts.push(coreText(stats));
+  if (stats.pending) parts.push(`${stats.pending} to review`);
+  return parts.join(" · ");
+}
+
+function tagChips(item, out) {
+  const chips = [`<span class="tfa-chip is-${escapeHtml(item.level)}">${escapeHtml(LEVEL_LABEL.get(item.level) || item.level)}</span>`];
+  for (const key of item.legal) {
+    chips.push(`<span class="tfa-chip is-legal">${escapeHtml(LAW_LABEL.get(key) || key)}</span>`);
+  }
+  for (const key of item.when) {
+    const trait = TRAIT_BY_KEY.get(key);
+    chips.push(`<span class="tfa-chip is-if">if: ${escapeHtml(trait ? trait.label : key)}</span>`);
+  }
+  if (out) chips.push(`<span class="tfa-chip">Out of scope</span>`);
+  return chips.join("");
 }
 
 function renderItem(factorNum, item, i) {
   const status = itemStatus(factorNum, i);
   const carried = pendingFor(factorNum, i);
   const na = status === "na";
+  const out = !inScope(item, offSet());
   const id = `${factorNum}-${i}`;
   let pendingHtml = "";
   if (carried) {
@@ -1122,10 +1380,13 @@ function renderItem(factorNum, item, i) {
       </div>`;
   }
   return `
-    <li class="${na ? "is-na" : ""} ${carried ? "is-pending" : ""}">
-      <input type="checkbox" id="cb-${id}" ${status === "done" ? "checked" : ""} ${na ? "disabled" : ""} onchange="onCheck(${factorNum},${i},this.checked)">
-      <label for="cb-${id}">${escapeHtml(item.text)}</label>
-      <button class="tfa-na ${na ? "is-active" : ""}" type="button" id="na-${id}" aria-pressed="${na}" onclick="toggleNA(${factorNum},${i})" title="Mark as not applicable">N/A</button>
+    <li class="${na ? "is-na" : ""} ${out ? "is-out" : ""} ${carried ? "is-pending" : ""}" data-level="${escapeHtml(item.level)}">
+      <input type="checkbox" id="cb-${id}" ${status === "done" ? "checked" : ""} ${na || out ? "disabled" : ""} onchange="onCheck(${factorNum},${i},this.checked)">
+      <div>
+        <label for="cb-${id}">${escapeHtml(item.text)}</label>
+        <div class="tfa-tags">${tagChips(item, out)}</div>
+      </div>
+      <button class="tfa-na ${na ? "is-active" : ""}" type="button" id="na-${id}" aria-pressed="${na}" ${out ? "disabled" : ""} onclick="toggleNA(${factorNum},${i})" title="Mark as not applicable">N/A</button>
       ${pendingHtml}
     </li>`;
 }
@@ -1216,6 +1477,9 @@ function resetAll() {
 function summaryCell(label, stats, tierKey) {
   const pct = percent(stats.coverage);
   const sub = [pct === null ? "Nothing applicable" : `${pct}% declared coverage`];
+  if (stats.coreApplicable) sub.push(coreText(stats));
+  if (stats.optionalTotal) sub.push(`optional ${stats.optionalDone}/${stats.optionalTotal}`);
+  if (stats.outOfScope) sub.push(`${stats.outOfScope} out of scope`);
   if (stats.naFactors) sub.push(`${stats.naFactors} N/A`);
   if (stats.pending) sub.push(`${stats.pending} to review`);
   return `
@@ -1276,7 +1540,7 @@ function tooltipLabel(item) {
   const s = factorStats(f.num, item.dataset.profileId);
   const prefix = isComparing() ? item.dataset.label + ": " : "";
   const value = s.coverage === null ? "Not applicable" : `${percent(s.coverage)}% declared — ${s.done}/${s.applicable} items`;
-  return prefix + value + (s.pending ? `, ${s.pending} to review` : "");
+  return prefix + value + (s.coreApplicable ? `, ${coreText(s)}` : "") + (s.pending ? `, ${s.pending} to review` : "");
 }
 
 function initChart() {
@@ -1357,7 +1621,8 @@ function renderChartTable() {
   const rows = FACTORS.map(f => {
     const cells = ids.map(id => {
       const s = factorStats(f.num, id);
-      return `<td>${s.coverage === null ? "N/A" : `${percent(s.coverage)}% (${s.done}/${s.applicable})`}</td>`;
+      const core = s.coreApplicable ? `, ${coreText(s)}` : "";
+      return `<td>${s.coverage === null ? "N/A" : `${percent(s.coverage)}% (${s.done}/${s.applicable}${core})`}</td>`;
     }).join("");
     return `<tr><th scope="row">${f.num}. ${escapeHtml(f.name)}</th>${cells}</tr>`;
   }).join("");
@@ -1380,6 +1645,7 @@ function update() {
 
 function fullRender() {
   renderProfileBar();
+  renderScopePanel();
   renderComparePanel();
   renderFactors();
   update();

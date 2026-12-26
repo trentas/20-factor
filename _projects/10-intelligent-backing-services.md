@@ -36,6 +36,7 @@ This update retains the core principle and extends the catalog of backing servic
 
 ### AI-Assisted Development
 - AI coding assistants themselves are backing services — they depend on LLM provider APIs. When the provider has an outage, developer productivity degrades. Having fallback options (local models, alternative providers) maintains developer velocity.
+- The MCP servers, plugins, and skills a coding agent attaches to are backing services of the development environment. Attach them from an allowlist, pinned, with scoped credentials (Factor 3, Factor 8).
 
 ### AI-Native Applications
 - **LLM providers as resources**: An LLM provider is a backing service. Switching from OpenAI to Anthropic should be a configuration change plus an evaluation run (Factor 6), not a rewrite. This requires an abstraction layer over provider-specific SDKs.
@@ -88,7 +89,7 @@ Like traditional backing services, AI backing services should be attachable and 
 
 - **Attach a new vector DB**: Point the configuration at a new endpoint, run re-indexing if needed.
 - **Swap LLM providers**: Change the provider configuration, validate with evaluations (Factor 6).
-- **Replace embedding service**: Change the provider — but this requires re-embedding all data, so plan for migration.
+- **Replace embedding service**: Change the provider — but this requires re-embedding all data, so plan it as a data migration (Factor 16 owns the rule; Factor 17 describes the reindex).
 - **Swap MCP tool servers**: Point to a different MCP server that implements the same tools. Because MCP defines a standard discovery protocol, agents adapt to the new server's tool schemas automatically.
 - **Scale independently**: LLM providers, vector databases, embedding services, and MCP servers scale on their own axes. Don't couple their scaling to the application.
 
@@ -96,7 +97,7 @@ Like traditional backing services, AI backing services should be attachable and 
 
 An **AI Gateway** (LiteLLM, Portkey, AWS Bedrock, Azure AI Gateway) is an infrastructure component that sits between your application and LLM providers. It implements the provider abstraction layer described above as a standalone service rather than an in-application library. Typical capabilities: one API format for every provider, automatic failover, rate limits aggregated across application instances (Factor 14), centralized cost attribution (Factor 20), passthrough of provider prompt caching and optional semantic caching (Factor 12), and centralized request logging (Factor 15). Providers and models are listed explicitly in priority order — pinned model IDs, no wildcards.
 
-**One enforced control point, in-process or as a gateway.** Production model traffic passes through one enforced control point — an AI gateway or a shared client library — that applies cost limits, identity, routing, and telemetry. A separate gateway service is the default when several applications or teams share providers; a single application can enforce the same controls in-process. Either way, providers are attached resources swapped via configuration, not hardcoded — and they are not semantically interchangeable, so every fallback must be evaluated (Factor 6, Factor 16).
+**One enforced control point, in-process or as a gateway.** Production model traffic passes through one enforced control point — an AI gateway or a shared client library — that applies cost limits, identity, routing, and telemetry. A separate gateway service is the default when several applications or teams share providers; a single application can enforce the same controls in-process. Either way, providers are attached resources swapped via configuration, not hardcoded — and they are not semantically interchangeable, so every fallback must be evaluated (Factor 6, Factor 16). The checklist items for this rule live with the traffic they govern: Factor 20 for model traffic, Factor 2 for MCP servers.
 
 ### GraphRAG and Knowledge Graphs as Backing Services
 
@@ -148,19 +149,17 @@ AI backing services have unique operational characteristics:
 
 ## Compliance Checklist
 
-- [ ] All backing services (including AI services and MCP servers) are attached via configuration, not hardcoded
-- [ ] LLM providers are abstracted behind a common interface, enabling provider swapping
-- [ ] Vector database access goes through an abstraction layer
-- [ ] Embedding service changes are planned as data migration operations
-- [ ] Failover strategies exist for critical AI backing services (LLM providers, vector DBs)
-- [ ] Circuit breakers protect against cascading failures from AI service outages
-- [ ] Model refusals are detected and routed by policy (provider-sanctioned fallback or a user-facing response), never blindly retried on another provider
-- [ ] Rate limiting is implemented client-side for all AI backing services
-- [ ] Credentials for AI services are managed through secrets management (Factor 4)
-- [ ] Cost, latency, and availability are monitored per backing service
-- [ ] Backing service dependencies are documented with their operational characteristics
-- [ ] GraphRAG / knowledge graph services are treated as attached resources when multi-hop reasoning is required
-- [ ] Hybrid search roles (BM25, vector, reranker) are attached resources that can be swapped independently, whether deployed as separate services or combined in one platform
-- [ ] Feature stores are declared as backing services with latency SLOs for online serving
-- [ ] Object stores are used for multimodal binary content; applications reference assets by URI, not embedded binary
-- [ ] Each stateful backing service (databases, vector indexes, workflow journals, memory stores) has RPO/RTO targets and a restore that is exercised and verified on a schedule
+- [ ] All backing services (including AI services and MCP servers) are attached via configuration, not hardcoded `core`
+- [ ] LLM providers are abstracted behind a common interface, enabling provider swapping `recommended` `if:ai`
+- [ ] Vector database access goes through an abstraction layer `recommended` `if:rag`
+- [ ] Failover strategies exist for critical AI backing services (LLM providers, vector DBs) `recommended` `if:ai`
+- [ ] Circuit breakers protect against cascading failures from AI service outages `core` `if:ai`
+- [ ] Model refusals are detected and routed by policy (provider-sanctioned fallback or a user-facing response), never blindly retried on another provider `recommended` `if:ai`
+- [ ] Rate limiting is implemented client-side for all AI backing services `recommended` `if:ai`
+- [ ] Cost, latency, and availability are monitored per backing service `recommended` `if:ai`
+- [ ] Backing service dependencies are documented with their operational characteristics `recommended`
+- [ ] GraphRAG / knowledge graph services are treated as attached resources when multi-hop reasoning is required `optional` `if:rag`
+- [ ] Hybrid search roles (BM25, vector, reranker) are attached resources that can be swapped independently, whether deployed as separate services or combined in one platform `optional` `if:rag`
+- [ ] Feature stores are declared as backing services with latency SLOs for online serving `optional` `if:ai`
+- [ ] Object stores are used for multimodal binary content; applications reference assets by URI, not embedded binary `recommended` `if:multimodal`
+- [ ] Each stateful backing service (databases, vector indexes, workflow journals, memory stores) has RPO/RTO targets and a restore that is exercised and verified on a schedule `core`

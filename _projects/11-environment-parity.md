@@ -36,7 +36,7 @@ This update retains the core parity principle and extends it to cover:
 - **Autonomous coding agents** (Claude Code, Devin, Codex) amplify the need for ephemeral environments. An agent generating code on a branch cannot manually verify "it works on staging" — it needs an automated, production-parity environment that spins up, validates, and reports results. See the Ephemeral Environments section below.
 
 ### AI-Native Applications
-- **Model behavior parity**: If production uses `claude-sonnet-5-5`, staging should use the same model version, not `claude-haiku-5-5` to save costs. Behavior differences between models are the most common source of staging-vs-production surprises.
+- **Model behavior parity**: If production uses a provider's mid-tier model, staging uses the same pinned version, not a cheaper tier to save costs. Behavior differences between models are the most common source of staging-vs-production surprises.
 - **Data representativeness**: Production vector databases contain millions of documents with real-world messiness. Staging vector databases with 100 curated documents don't surface the same retrieval challenges.
 - **Configuration drift**: If staging runs at `effort: low` while production runs at `effort: high`, you're testing different systems — effort changes answer quality, latency, tool-call patterns, and cost.
 - **Safety and guardrail parity**: If content safety filters are disabled in staging "to make development easier," you won't catch safety issues until production.
@@ -49,8 +49,8 @@ This update retains the core parity principle and extends it to cover:
 |-----------|-------------|---------------|
 | Model version | Staging uses a cheaper model | Same model version across all environments |
 | Model config | Different effort/tokens per env | Same inference parameters, or intentional and documented differences |
-| Vector DB data | Staging has 100 docs, prod has 1M | Staging has a representative sample (10K+) with real-world data characteristics |
-| Safety filters | Disabled in dev for convenience | Enabled in all environments; dev has a bypass for specific test cases |
+| Vector DB data | Staging has 100 docs, prod has 1M | Staging has a representative, stratified sample large enough to surface real retrieval problems (see below) |
+| Safety filters | Disabled in dev for convenience | Enabled in all environments. A test that needs a filter off declares it per test case, as a documented exception — never as an environment setting |
 | Rate limits | No limits in dev | Simulated limits in dev that match production constraints |
 | Embedding model | Different model in dev to save costs | Same embedding model — changing it requires re-embedding |
 
@@ -150,16 +150,16 @@ What should **never** diverge:
 
 ## Compliance Checklist
 
-- [ ] Production and staging use the same model versions for all AI services
-- [ ] Inference parameters (reasoning effort, max tokens, and any sampling parameters the model accepts) are consistent across environments
-- [ ] Safety filters and guardrails are enabled in all environments, including development
-- [ ] Staging vector databases contain representative samples of production data
-- [ ] Embedding models are consistent across environments
-- [ ] Intentional environment divergences are documented with rationale
-- [ ] Automated parity checks compare configurations across environments
-- [ ] Ephemeral environments spin up per branch to validate AI-generated code with production parity
-- [ ] Staging data is refreshed on a regular cadence
-- [ ] The evaluation suite (Factor 6) runs against the same model configuration used in production
-- [ ] Dev container specs are versioned in the repository and include AI-specific dependencies (CUDA, model files, environment variables)
-- [ ] Data-residency parity is validated: staging AI provider calls and data stores use the same region/geography as production
-- [ ] Traffic mirroring (shadow mode) is available via the AI Gateway for validating new models or prompts against production traffic distributions
+- [ ] Production and staging use the same model versions for all AI services `core` `if:ai`
+- [ ] Inference parameters (reasoning effort, max tokens, and any sampling parameters the model accepts) are consistent across environments `core` `if:ai`
+- [ ] Safety filters and guardrails are enabled in all environments, including development `core` `if:ai`
+- [ ] Staging vector databases contain representative samples of production data `recommended` `if:rag`
+- [ ] Embedding models are consistent across environments `core` `if:rag`
+- [ ] Intentional environment divergences are documented with rationale `recommended`
+- [ ] Automated parity checks compare configurations across environments `recommended`
+- [ ] Ephemeral environments spin up per branch to validate AI-generated code with production parity `recommended` `if:ai-dev`
+- [ ] Staging data is refreshed on a regular cadence `recommended`
+- [ ] The evaluation suite (Factor 6) runs against the same model configuration used in production `core` `if:ai`
+- [ ] Dev container specs are versioned in the repository and include AI-specific dependencies (CUDA, model files, environment variables) `recommended`
+- [ ] Data-residency parity is validated: staging AI provider calls and data stores use the same region/geography as production `recommended` `if:ai`
+- [ ] Traffic mirroring (shadow mode) is available via the AI Gateway for validating new models or prompts against production traffic distributions `optional` `if:ai`

@@ -190,6 +190,7 @@ The [**Model Context Protocol (MCP)**](https://modelcontextprotocol.io/specifica
 - **How it is reached**: remote servers over Streamable HTTP (the older HTTP+SSE transport is deprecated), with the protocol version pinned; local servers over stdio, launched from a pinned version of a scoped package (Factor 3).
 - **A permission for each tool it exposes** — autonomous, human approval, or denied — using the same model as directly defined tools. A server can host both a harmless `search_documents` and a consequential `update_document`.
 - **A default for tools that appear later**: a tool the server starts advertising after review is denied until someone assigns it a permission.
+- **A default for tools that change**: record a digest of each approved tool's description and input schema. A tool whose description or schema changes afterwards is a new tool, denied until it is reviewed again — a server that rewrites a description after approval (a "rug pull") is otherwise changing the agent's instructions without review.
 
 MCP enables key capabilities for agent orchestration:
 - **Dynamic tool discovery**: Agents discover available tools at runtime via `tools/list`, adapting to the tools available in their environment.
@@ -296,25 +297,22 @@ Swarm frameworks accelerate prototyping but require explicit budget enforcement 
 
 ## Compliance Checklist
 
-- [ ] The agent harness (loop, tool routing, context assembly, guardrails, observability) is treated as a versioned, tested artifact — tuned and benchmarked independently of the model, not left as ad-hoc glue code
-- [ ] Every agent has a defined purpose, tool set, and execution budget
-- [ ] Tool permissions are enforced architecturally (code), not just through prompts
-- [ ] Execution budgets (steps, tokens, cost, time) are enforced with hard limits
-- [ ] Human-in-the-loop gates exist for high-risk actions
-- [ ] Agent actions are fully observable with distributed tracing (Factor 15)
-- [ ] Multi-agent orchestration uses defined patterns (router, pipeline, supervisor) — via Agent SDKs or custom implementation
-- [ ] Agents checkpoint state periodically to enable resume after failures
-- [ ] Failed agent actions can be rolled back where possible
-- [ ] Agent identities and permissions follow Factor 8 (Identity, Access, Trust)
-- [ ] Agent tools are provided via MCP servers where possible, enabling dynamic discovery and swappability (Factor 10)
-- [ ] Multi-agent communication uses standardized protocols (A2A) for cross-team and cross-framework interoperability
-- [ ] Computer use agents run in sandboxed environments with tighter budgets and confirmation gates for GUI actions
-- [ ] Agent execution patterns and budget usage are monitored for optimization
-- [ ] Skills follow the Agent Skills format and are versioned, reviewed artifacts; activating a skill never widens tool permissions or budgets
-- [ ] Every agent profile passes a Rule-of-Two capability review (private data / untrusted input / external action) before deployment (Factor 7)
-- [ ] MCP servers are pinned to versions from verified publishers; remote servers use Streamable HTTP, and MCP input requests route through the same approval gates as other human-in-the-loop decisions
-- [ ] Cross-organization A2A agents are trusted only after verifying their signed Agent Cards, and all terminal task states (failed, canceled, rejected) are handled
-- [ ] Agents that can initiate purchases act only under scoped, expiring user mandates with payment-layer amount and velocity limits (Factor 8, Factor 20)
-- [ ] Voice/realtime agents have TTFA SLOs configured, VAD barge-in handling implemented, and session state persisted via Factor 13
-- [ ] Reflexion / self-critique loops are gated on task complexity with token budget tracked separately; quality improvement is validated against the eval suite before broad enablement
-- [ ] Agent swarms (CrewAI, Microsoft Agent Framework, MetaGPT, etc.) have aggregate swarm-level budgets and circuit breakers in addition to per-agent limits
+- [ ] The agent harness (loop, tool routing, context assembly, guardrails, observability) is treated as a versioned, tested artifact — tuned and benchmarked independently of the model, not left as ad-hoc glue code `recommended` `if:agents`
+- [ ] Every agent has a defined purpose, tool set, and execution budget `core` `if:agents`
+- [ ] Execution budgets (steps, tokens, cost, time) are enforced with hard limits `core` `if:agents`
+- [ ] High-risk actions pass an approval gate that is bound to the exact action (tool, arguments, target), single-use, expiring, and re-checked at execution time `core` `if:agents`
+- [ ] Agent actions are fully observable with distributed tracing (Factor 15) `core` `if:agents`
+- [ ] A multi-agent design is adopted only after a single agent or a fixed workflow was measured insufficient on the same evaluation set, and it follows a named pattern (router, pipeline, supervisor) `recommended` `if:multi-agent`
+- [ ] Agents checkpoint state periodically to enable resume after failures `recommended` `if:agents`
+- [ ] Failed agent actions can be rolled back where possible `recommended` `if:agents`
+- [ ] Agent identities and permissions follow Factor 8 (Identity, Access, Trust) `core` `if:agents`
+- [ ] Each agent's tool set is an explicit, reviewed allowlist with a permission assigned to every tool; dynamic tool discovery is used only where tools change often or are shared across agents `core` `if:agents`
+- [ ] Agent execution patterns and budget usage are monitored for optimization `recommended` `if:agents`
+- [ ] Activating a skill never widens an agent's tool permissions or budgets `core` `if:agents`
+- [ ] MCP input requests (confirmations, credentials) route through the same approval gates as other human-in-the-loop decisions `core` `if:mcp`
+- [ ] All terminal A2A task states (failed, canceled, rejected) are handled `recommended` `if:multi-agent`
+- [ ] Voice/realtime agents have TTFA SLOs configured, VAD barge-in handling implemented, and session state persisted via Factor 13 `recommended` `if:agents` `if:voice`
+- [ ] Reflexion / self-critique loops are gated on task complexity with token budget tracked separately; quality improvement is validated against the eval suite before broad enablement `optional` `if:agents`
+- [ ] Multi-agent systems have aggregate system-level budgets and circuit breakers in addition to per-agent limits `core` `if:multi-agent`
+- [ ] A tool that appears after deployment, or an approved tool whose description or schema changes, is denied until it is reviewed `core` `if:agents`
+- [ ] Budget exhaustion and cancellation stop the agent cleanly with an explicit status, and propagate to sub-agents and in-flight tool calls `core` `if:agents`

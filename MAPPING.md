@@ -14,7 +14,7 @@ This document maps every factor from the original [12-Factor App](https://12fact
 | 12F #4 | Backing Services | **10** | [Intelligent Backing Services](_projects/10-intelligent-backing-services.md) | **Updated** | Extended to include LLM providers, vector databases, embedding services, rerankers, and content safety APIs as attached resources |
 | 12F #5 | Build, Release, Run | **5** | [Immutable Build Pipeline](_projects/05-immutable-build-pipeline.md) | **Updated** | Extended with prompt compilation, model version pinning, evaluation gates (quality, safety, cost), and AI artifact bundling |
 | 12F #6 | Processes | **12** | [Stateless Processes with Intelligent Caching](_projects/12-stateless-processes-intelligent-caching.md) | **Updated** | Retained stateless principle for workers; added semantic caching, embedding caching, context/prefix caching, and conversation state externalization. Long-running agent execution state moved to new Factor 13 (Durable Agent Runtime). |
-| 12F #7 | Port Binding | — | — | **Retired** | Table-stakes for containerized applications in 2025. Every container runtime, service mesh, and orchestrator assumes port binding. No longer needs a dedicated factor. |
+| 12F #7 | Port Binding | — | — | **Retired** | Table-stakes for containerized applications. Every container runtime, service mesh, and orchestrator assumes port binding. No longer needs a dedicated factor. |
 | 12F #8 | Concurrency | **14** | [Adaptive Concurrency](_projects/14-adaptive-concurrency.md) | **Updated** | Extended beyond CPU process scaling to heterogeneous hardware (GPU/TPU/NPU), AI provider rate limits, token budgets (including thinking-token budgets), cost-aware auto-scaling, edge/cloud inference routing, and inference-engine selection |
 | 12F #9 | Disposability | **9** | [Disposability and Graceful Lifecycle](_projects/09-disposability-graceful-lifecycle.md) | **Updated** | Extended for AI workloads: model loading during startup, GPU memory release during shutdown, LLM request draining, health check patterns for model-serving processes |
 | 12F #10 | Dev/Prod Parity | **11** | [Environment Parity](_projects/11-environment-parity.md) | **Updated** | Extended to cover model version parity, AI service configuration consistency, vector DB data representativeness, and safety/guardrail parity across environments |
@@ -45,14 +45,14 @@ This document maps every factor from the original [12-Factor App](https://12fact
 ## Retired Factors
 
 ### Port Binding (Original #7)
-**Status**: Retired — table-stakes in 2025.
+**Status**: Retired — table-stakes.
 
-In 2011, "export services via port binding" was a meaningful architectural principle that distinguished cloud-native apps from apps deployed into web server containers (Tomcat, IIS). In 2025, every containerized application binds to a port. Every Kubernetes pod, Docker container, and serverless function assumes this. It no longer warrants a dedicated factor — it's a baseline assumption.
+In 2011, "export services via port binding" was a meaningful architectural principle that distinguished cloud-native apps from apps deployed into web server containers (Tomcat, IIS). Today, every containerized application binds to a port. Every Kubernetes pod, Docker container, and serverless function assumes this. It no longer warrants a dedicated factor — it's a baseline assumption.
 
 ### Administrative Processes (Original #12)
 **Status**: Retired — subsumed by other factors.
 
-The original factor advised running admin/management tasks as one-off processes in the same environment. In 2025:
+The original factor advised running admin/management tasks as one-off processes in the same environment. Today:
 - Database migrations and backfills run as jobs from the same release and configuration, with expand/contract compatibility and resumable batches (Factor 5: Immutable Build Pipeline — Data Migrations and Backfills)
 - Infrastructure changes are IaC/GitOps operations (Factor 1: Declarative Codebase)
 - Data backfills are declarative jobs defined in code (Factor 1)

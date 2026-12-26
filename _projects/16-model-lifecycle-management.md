@@ -105,7 +105,7 @@ Models are not the only dependencies that get retired. Platform features, API ve
 
 | Deprecation | Impact | Action |
 |-------------|--------|--------|
-| OpenAI Evals platform (hosted evals, graders) | Read-only from 31 Oct 2026; dashboard and API shut down 30 Nov 2026 | Keep eval datasets and graders in the repo; run them with an open harness (Factor 6) |
+| OpenAI Evals platform (hosted evals, datasets, graders) | Shut down on 30 Nov 2026, announced on 3 Jun 2026 ([OpenAI, Deprecations](https://developers.openai.com/api/docs/deprecations)) | Keep eval datasets and graders in the repo; run them with an open harness (Factor 6) |
 | Anthropic Messages API version 2026-10-21 | `temperature`, `top_p`, and `top_k` rejected on every model | Remove sampling parameters; tune reasoning effort instead (Factor 4) |
 | MCP Roots, Sampling, and Logging (deprecated in 2026-07-28) | Removal after the protocol's minimum 12-month deprecation window | Pass paths as tool parameters; call model providers directly; log via OpenTelemetry |
 
@@ -154,9 +154,9 @@ These techniques live fully in the model lifecycle: training data versioning, ev
 
 ### Open-Weights Self-Hosted Lifecycle
 
-Open-weight models (Llama 4, Mistral, Qwen, Gemma, Phi-4) have community-driven rather than provider-driven release cycles:
+Open-weight model families (Llama, Mistral, Qwen, Gemma, Phi, and others) have community-driven rather than provider-driven release cycles:
 
-- New base model releases typically every 6–18 months; instruction-tuned variants appear within days on Hugging Face
+- New base models arrive on no fixed schedule, and instruction-tuned and quantized variants appear on model hubs within days of a release
 - Quantized variants (GGUF, AWQ, GPTQ) trade quality for VRAM/speed — evaluate each quantization method on your eval suite before adopting
 - Pin to a specific commit hash on Hugging Face Hub (not a floating branch alias), and store the hash in `model-registry.yaml`
 - VRAM requirements must be documented in the registry entry: a Llama 4 Scout requires different infrastructure than a Phi-4-mini
@@ -176,20 +176,20 @@ Fine-tuning is a versioned pipeline, triggered on a schedule (for example, quart
 
 ## Compliance Checklist
 
-- [ ] A model registry documents all models in use (provider, version, purpose, status, owner)
-- [ ] Production models are pinned to specific versions, not "latest"
-- [ ] A structured evaluation process exists for evaluating model candidates
-- [ ] Model A/B testing infrastructure enables controlled rollout of model changes
-- [ ] Deprecation plans exist for every model in use, with migration timelines
-- [ ] Provider model deprecation notices are tracked and acted on proactively
-- [ ] The registry records each model ID's semantics (immutable snapshot, dated snapshot, or floating alias) and the pinned API version
-- [ ] Platform features, API versions, and protocol versions in use are tracked with deprecation dates and owners, alongside models
-- [ ] Fine-tuned models follow a versioned pipeline (data → train → eval → deploy)
-- [ ] Model distillation pipelines (teacher → student) are evaluated for quality gap vs. cost reduction
-- [ ] Model changes are tracked in the same release process as code changes (Factor 5)
-- [ ] Embedding model changes are planned as data migration events
-- [ ] Model performance is continuously monitored in production (Factor 15)
-- [ ] LoRA/QLoRA adapters are registered as first-class model artifacts with base model reference, training data version, and eval scores
-- [ ] Alignment technique (RLHF/DPO/RLAIF) and training dataset version are recorded in the model registry for every fine-tuned model
-- [ ] Teacher model license is verified and documented before using its outputs as distillation training data
-- [ ] Open-weight models are pinned to a specific Hugging Face commit hash with VRAM requirements declared in the model registry
+- [ ] A model registry documents all models in use (provider, version, purpose, status, owner) `core` `if:ai`
+- [ ] Production models are pinned to specific versions, not "latest" `core` `if:ai`
+- [ ] A structured evaluation process exists for evaluating model candidates `recommended` `if:ai`
+- [ ] Model A/B testing infrastructure enables controlled rollout of model changes `recommended` `if:ai`
+- [ ] Deprecation plans exist for every model in use, with migration timelines `core` `if:ai`
+- [ ] Provider model deprecation notices are tracked and acted on proactively `core` `if:ai`
+- [ ] The registry records each model ID's semantics (immutable snapshot, dated snapshot, or floating alias) and the pinned API version `recommended` `if:ai`
+- [ ] Platform features, API versions, and protocol versions in use are tracked with deprecation dates and owners, alongside models `recommended` `if:ai`
+- [ ] Fine-tuned models follow a versioned pipeline (data → train → eval → deploy) `core` `if:fine-tuning`
+- [ ] Model distillation pipelines (teacher → student) are evaluated for quality gap vs. cost reduction `optional` `if:fine-tuning`
+- [ ] Model changes are tracked in the same release process as code changes (Factor 5) `core` `if:ai`
+- [ ] Embedding model changes are planned as data migration events `core` `if:rag`
+- [ ] Model performance is continuously monitored in production (Factor 15) `recommended` `if:ai`
+- [ ] LoRA/QLoRA adapters are registered as first-class model artifacts with base model reference, training data version, and eval scores `recommended` `if:fine-tuning`
+- [ ] Alignment technique (RLHF/DPO/RLAIF) and training dataset version are recorded in the model registry for every fine-tuned model `recommended` `if:fine-tuning`
+- [ ] Teacher model license is verified and documented before using its outputs as distillation training data `core` `if:fine-tuning`
+- [ ] Open-weight models are pinned to an immutable revision (commit hash or digest), with memory requirements declared in the model registry `core` `if:self-hosted`

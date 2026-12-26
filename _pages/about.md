@@ -223,7 +223,7 @@ tiers:
 <div class="tf-home" markdown="0">
 
 <nav class="tf-actions" aria-label="Primary">
-  <a href="{{ '/assessment.html' | relative_url }}">Maturity assessment &rarr;</a>
+  <a href="{{ '/assessment.html' | relative_url }}">Self-assessment &rarr;</a>
 </nav>
 
 <hr class="tf-rule">

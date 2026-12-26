@@ -162,15 +162,15 @@ Alert on: memory recall latency p95 spiking (often a sign of unbounded growth); 
 
 ## Compliance Checklist
 
-- [ ] Memory layers (vector, graph, episodic) are explicitly modeled and named for the agent
-- [ ] Memory writes are scoped by tenant + end-user identity; cross-tenant recall is structurally impossible
-- [ ] Memory recall is scored, filtered, and budgeted before injection into the prompt (cross-ref Factor 17)
-- [ ] Memory decay, summarization, or pruning policies are defined and enforced per layer
-- [ ] Right-to-erasure (GDPR/LGPD) reaches every memory store, including derived/cached records, and is tested in CI
-- [ ] Memory provenance is auditable — every record carries origin, author, source, and timestamp
-- [ ] Cross-session persistent memory is clearly distinguished from ephemeral cache (Factor 12) and from RAG knowledge stores (Factor 17)
-- [ ] Memory write paths defend against poisoning (classify, summarize, quarantine, provenance-label), including writes derived from tool output and retrieved web content
-- [ ] Long-lived memory stores are encrypted with KMS/HSM-backed keys and covered by the post-quantum crypto-agility plan (Factor 4)
-- [ ] Memory access latency is monitored alongside generation latency (Factor 15)
-- [ ] A memory inspection / replay tool exists to debug agent behavior and answer user queries about what the agent remembers
-- [ ] The agent's "forget me" UX path exists and is reachable by end users without a support ticket
+- [ ] Memory layers (vector, graph, episodic) are explicitly modeled and named for the agent `recommended` `if:memory`
+- [ ] Memory writes are scoped by tenant + end-user identity; cross-tenant recall is structurally impossible `core` `if:memory`
+- [ ] Memory recall is scored, filtered, and budgeted before injection into the prompt (cross-ref Factor 17) `recommended` `if:memory`
+- [ ] Memory decay, summarization, or pruning policies are defined and enforced per layer `recommended` `if:memory`
+- [ ] Right-to-erasure (GDPR/LGPD) reaches every memory store, including derived/cached records, and is tested in CI `core` `if:memory` `if:personal-data` `legal:eu` `legal:br`
+- [ ] Memory provenance is auditable — every record carries origin, author, source, and timestamp `recommended` `if:memory`
+- [ ] Cross-session persistent memory is clearly distinguished from ephemeral cache (Factor 12) and from RAG knowledge stores (Factor 17) `recommended` `if:memory`
+- [ ] Memory write paths defend against poisoning (classify, summarize, quarantine, provenance-label), including writes derived from tool output and retrieved web content `core` `if:memory`
+- [ ] Long-lived memory stores are encrypted at rest with KMS- or HSM-backed keys `core` `if:memory`
+- [ ] Memory access latency is monitored alongside generation latency (Factor 15) `recommended` `if:memory`
+- [ ] A memory inspection / replay tool exists to debug agent behavior and answer user queries about what the agent remembers `recommended` `if:memory`
+- [ ] The agent's "forget me" UX path exists and is reachable by end users without a support ticket `recommended` `if:memory` `if:personal-data`

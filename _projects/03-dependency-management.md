@@ -127,20 +127,20 @@ Architecturally, a 24-hour clock means you must be able to answer "do any of our
 
 ## Compliance Checklist
 
-- [ ] All language-level dependencies are declared in manifest files with lockfiles for deterministic resolution (for Python, `uv.lock` or PEP 751 `pylock.toml`), installed with hash verification
-- [ ] No dependency relies on implicit system-wide installation
-- [ ] AI/ML SDKs are pinned to exact versions, not ranges
-- [ ] Native ML dependencies (CUDA, cuDNN, etc.) are declared in container definitions or environment specs
-- [ ] Model weights are versioned, checksummed, and declared as explicit dependencies
-- [ ] Model API versions are pinned in configuration, not just SDK versions
-- [ ] Dependency trees are audited for vulnerabilities, including AI-specific supply chain risks
-- [ ] Container images use multi-stage builds to minimize runtime attack surface
-- [ ] Hardware requirements (GPU type, memory, drivers) are documented as system dependencies
-- [ ] A process exists to test and roll out AI SDK upgrades safely
-- [ ] SLSA provenance attestations are generated and verified for model artifacts; cosign signatures block unsigned weights at deploy time
-- [ ] Model cards and dataset cards are versioned alongside model-dependency manifests, including license and intended-use records
-- [ ] AI accelerator dependencies (CUDA, ROCm, Neuron SDK, TPU runtimes) are declared per container variant with fallback paths documented
-- [ ] New dependencies proposed or installed by AI tools are checked for existence, history, and maintainer before install (slopsquatting defense), via an allowlist or proxy registry
-- [ ] MCP servers and Agent Skills are pinned to exact versions from verified publishers and included in the SBOM/AIBOM
-- [ ] Model artifacts use `safetensors` (or are scanned) rather than unscanned pickle-based formats
-- [ ] Products on the EU market can identify affected releases and meet the Cyber Resilience Act's 24h/72h vulnerability reporting clock
+- [ ] All language-level dependencies are declared in manifest files with lockfiles for deterministic resolution (for Python, `uv.lock` or PEP 751 `pylock.toml`), installed with hash verification `core`
+- [ ] No dependency relies on implicit system-wide installation `core`
+- [ ] AI/ML SDKs are pinned to exact versions, not ranges `recommended` `if:ai`
+- [ ] Native ML dependencies (CUDA, cuDNN, etc.) are declared in container definitions or environment specs `recommended` `if:self-hosted`
+- [ ] Model weights are versioned, checksummed, and declared as explicit dependencies `core` `if:self-hosted`
+- [ ] Model API versions are pinned in configuration, not just SDK versions `core` `if:ai`
+- [ ] Dependency trees are audited for vulnerabilities, including AI-specific supply chain risks `core`
+- [ ] Container images use multi-stage builds to minimize runtime attack surface `recommended`
+- [ ] Hardware requirements (GPU type, memory, drivers) are documented as system dependencies `recommended` `if:self-hosted`
+- [ ] A process exists to test and roll out AI SDK upgrades safely `recommended` `if:ai`
+- [ ] SLSA provenance attestations are generated and verified for model artifacts; cosign signatures block unsigned weights at deploy time `recommended` `if:self-hosted`
+- [ ] Model cards and dataset cards are versioned alongside model-dependency manifests, including license and intended-use records `recommended` `if:ai`
+- [ ] AI accelerator dependencies (CUDA, ROCm, Neuron SDK, TPU runtimes) are declared per container variant with fallback paths documented `recommended` `if:self-hosted`
+- [ ] New dependencies proposed or installed by AI tools are checked for existence, history, and maintainer before install (slopsquatting defense), via an allowlist or proxy registry `core` `if:ai-dev`
+- [ ] MCP servers and Agent Skills are pinned to exact versions from verified publishers and included in the SBOM/AIBOM `core` `if:agents`
+- [ ] Model artifacts use `safetensors` (or are scanned) rather than unscanned pickle-based formats `core` `if:self-hosted`
+- [ ] Products on the EU market can identify affected releases and meet the Cyber Resilience Act's 24h/72h vulnerability reporting clock `core` `if:eu` `legal:eu`

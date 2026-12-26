@@ -123,7 +123,7 @@ Authorization is part of the happy path, not an add-on:
 - **Make revocation and deletion reach the index.** When a document is deleted or its permissions change, update or remove all of its chunks and invalidate caches derived from them (Factor 12); see the ingestion rules below.
 - **Test isolation explicitly.** The eval suite (Factor 6) includes documents from at least two tenants and users with different permissions, and asserts that no retrieved passage, citation, or answer crosses the boundary — including right after access is revoked.
 
-Further reading: OWASP, [LLM08:2025 Vector and Embedding Weaknesses](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/).
+Further reading: OWASP, [LLM09:2026 Vector and Embedding Weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/) (LLM08 in the 2025 edition).
 
 ### RAG Ingestion Pipeline
 The query-time pipeline above assumes documents are already chunked, embedded, and indexed. The ingestion side is equally important — and often harder to get right:
@@ -254,19 +254,19 @@ Models with large context windows (200K–1M+ tokens) can still degrade when rel
 
 ## Compliance Checklist
 
-- [ ] All prompts are stored in version control as named, reviewable files
-- [ ] Prompt changes go through pull request review and evaluation (Factor 6)
-- [ ] Context window utilization is budgeted with explicit allocations per component
-- [ ] RAG pipelines have defined stages (retrieval, reranking, assembly) with quality metrics
-- [ ] Token budgets account for system prompt, context, conversation history, and output reservation
-- [ ] Few-shot examples are curated, versioned, and selected dynamically based on relevance
-- [ ] Prompt templates are validated at build time (variables defined, within budget)
-- [ ] Conversation history management has a defined strategy (compaction at checkpoints, tool-result clearing, summarization) that is tested in the eval suite
-- [ ] Long-running agents keep the working context small with context editing, compaction, or sub-agent isolation, and compaction preserves goals, decisions, and identifiers
-- [ ] Prompt effectiveness is measured through evaluations (Factor 6) and production monitoring (Factor 15)
-- [ ] Context assembly strategies handle overflow gracefully (truncation, prioritization)
-- [ ] Reasoning effort (adaptive thinking + effort levels) is configured per task type with cost awareness (Factor 20)
-- [ ] GraphRAG is used for queries requiring multi-hop entity reasoning; standard vector RAG is used for point-in-time retrieval
-- [ ] Retrieval recall vs. context position is monitored in the eval suite; context assembly places highest-relevance passages in positions the model attends best
-- [ ] Automatic prompt optimization (DSPy, TextGrad, or equivalent) is evaluated for high-traffic prompts; optimized prompts are committed as versioned artifacts validated on held-out test data
-- [ ] Retrieval enforces the caller's tenant and permissions inside the search, re-checks before content reaches the reranker or model, and is tested with documents from different tenants, including right after access is revoked
+- [ ] All prompts are stored in version control as named, reviewable files `core` `if:ai`
+- [ ] Prompt changes go through pull request review and evaluation (Factor 6) `core` `if:ai`
+- [ ] Context window utilization is budgeted with explicit allocations per component `recommended` `if:ai`
+- [ ] RAG pipelines have defined stages (retrieval, reranking, assembly) with quality metrics `recommended` `if:rag`
+- [ ] Few-shot examples are curated, versioned, and selected dynamically based on relevance `optional` `if:ai`
+- [ ] Conversation history management has a defined strategy (compaction at checkpoints, tool-result clearing, summarization) that is tested in the eval suite `recommended` `if:ai`
+- [ ] Long-running agents keep the working context small with context editing, compaction, or sub-agent isolation, and compaction preserves goals, decisions, and identifiers `recommended` `if:agents`
+- [ ] Prompt effectiveness is measured through evaluations (Factor 6) and production monitoring (Factor 15) `recommended` `if:ai`
+- [ ] Context assembly strategies handle overflow gracefully (truncation, prioritization) `recommended` `if:ai`
+- [ ] Reasoning effort is set explicitly per task type, with its cost measured (Factor 20) `recommended` `if:ai`
+- [ ] GraphRAG is used for queries requiring multi-hop entity reasoning; standard vector RAG is used for point-in-time retrieval `optional` `if:rag`
+- [ ] Retrieval recall vs. context position is monitored in the eval suite; context assembly places highest-relevance passages in positions the model attends best `recommended` `if:rag`
+- [ ] Automatically optimized prompts are committed as versioned artifacts and validated on held-out data the optimizer never saw `recommended` `if:ai`
+- [ ] Retrieval enforces the caller's tenant and permissions inside the search, re-checks before content reaches the reranker or model, and is tested with documents from different tenants, including right after access is revoked `core` `if:rag`
+- [ ] RAG ingestion gives every chunk its tenant, access labels, and source document ID, cascades deletions and permission changes to all chunks of a document, and keeps a single embedding model version per index `core` `if:rag`
+- [ ] Multimodal inputs are preprocessed (resized, transcribed, or extracted), stripped of embedded metadata, and capped per request, with token cost tracked per modality `recommended` `if:multimodal`

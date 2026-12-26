@@ -32,7 +32,7 @@ This update retains the process-model scaling principle and extends it to handle
 ## How AI Changes This
 
 ### AI-Assisted Development
-- AI coding assistants run in the developer's environment and don't directly affect application concurrency. However, AI-assisted development may lead to architectures that are easier (or harder) to scale — AI tools should be guided toward scalable patterns.
+- Coding agents are a workload with their own concurrency. Several sessions per developer, plus review bots in CI, draw on provider rate limits at the same time. Give development traffic its own quota or key pool, separate from production's, and cap concurrent sessions per developer and per pipeline, so a burst of agent work cannot throttle the product (Factor 20 covers the spend).
 
 ### AI-Native Applications
 - **GPU scaling is discrete**: You can't add 0.3 GPUs. GPU instances come in fixed sizes. Scaling decisions are coarser than CPU scaling.
@@ -99,20 +99,20 @@ Throughput-oriented work has two levels of batching:
 
 ### Thinking-Token Budgets as a Concurrency Dimension
 
-Reasoning models (Claude with extended thinking, OpenAI's GPT-5 series with reasoning effort, DeepSeek R-series, Gemini reasoning modes) introduced a new resource axis: **thinking tokens**. A request with 500 output tokens may consume 10,000–50,000 thinking tokens internally, billed as output tokens even when the reasoning itself is not returned. Concurrency planning must treat thinking tokens as a first-class budget.
+Reasoning models introduced a new resource axis: **thinking tokens**. A request that returns a few hundred output tokens can consume many times that in reasoning, billed as output tokens even when the reasoning itself is not returned. Concurrency planning must treat thinking tokens as a first-class budget.
 
-By 2026 the per-call control shifted from raw thinking-token budgets (`budget_tokens`) to **effort levels** (low through max), usually combined with adaptive thinking, in which the model decides how deeply to reason within that bound. On several current models thinking cannot be turned off at all, and the default effort differs by model, so set effort explicitly for each route.
+The per-call control differs by provider and model: an explicit thinking-token budget on some, an effort level on others, often combined with adaptive thinking, in which the model decides how deeply to reason within that bound. On some models thinking cannot be turned off at all, and the default depth differs by model, so set it explicitly for each route.
 
 Production patterns:
 
-- **Route by reasoning depth, not just by model**: classification → effort=low; multi-step plans → effort=medium; research/repair tasks → effort=high. This is orthogonal to model selection and often more impactful for cost.
+- **Route by reasoning depth, not just by model**: classification → low; multi-step plans → medium; research and repair tasks → high. This is orthogonal to model selection and often more impactful for cost.
 - **Cap thinking-token rate per tenant**: high-effort traffic from one tenant can exhaust shared quota. Give thinking tokens their own per-tenant rate limit, alongside the output-token limit.
 - **Track thinking-token ratio** as a saturation signal: if `thinking_tokens / output_tokens` rises above expected baseline for a given route, either the task is harder than intended (alert) or a prompt regression is causing wasted reasoning (investigate).
-- **Don't over-route to reasoning**: many workloads see no quality gain from extended thinking (classification, format conversion, factual lookup). Default new routes to `effort=low` and prove a quality lift before escalating.
+- **Don't over-route to reasoning**: many workloads see no quality gain from extended thinking (classification, format conversion, factual lookup). Default new routes to the lowest depth and prove a quality lift before escalating.
 
 ### Edge / NPU vs GPU vs Cloud Routing
 
-By 2026, hybrid cloud+edge inference is mainstream. On-device NPUs (Apple A19 Pro Neural Accelerators ~75 TOPS, Gemini Nano via Android AICore, Phi-4-mini and Llama-3.2-1B running on low-RAM devices) handle a growing share of latency-sensitive and privacy-sensitive traffic. Cloud handles the rest. Treat **inference placement** as a per-request scheduling decision:
+Hybrid cloud and edge inference is common. On-device NPUs running small models handle a growing share of latency-sensitive and privacy-sensitive traffic, and the cloud handles the rest. Treat **inference placement** as a per-request scheduling decision:
 
 | Request characteristic | Placement | Trade-off |
 |------------------------|-----------|-----------|
@@ -125,7 +125,7 @@ The trilemma is **latency-privacy-cost**: device wins on privacy and latency but
 
 ### Inference-Engine Selection as an Architectural Decision
 
-For self-hosted inference, the **inference engine** choice has compounding effects on throughput, cost, and operational complexity. The 2026 landscape:
+For self-hosted inference, the **inference engine** choice has compounding effects on throughput, cost, and operational complexity. Examples as of late 2026:
 
 | Engine | Strength | Notable techniques |
 |--------|----------|---------------------|
@@ -136,8 +136,8 @@ For self-hosted inference, the **inference engine** choice has compounding effec
 
 The compounding effect comes from stacking optimizations:
 
-- **Speculative decoding** (e.g., EAGLE-3 reporting ~6.5× speedup) — a small draft model proposes tokens, the target model verifies in parallel
-- **NVFP4 / FP4 quantization** on Blackwell — roughly 2–4× the throughput of FP16 with minimal quality loss for many models
+- **Speculative decoding** — a small draft model proposes tokens, the target model verifies in parallel (Factor 12)
+- **4-bit quantization** (FP4, INT4) — more throughput and less memory than 16-bit weights, at a quality cost that must be measured per model (Factor 6)
 - **Continuous batching with chunked prefill** — table stakes
 - **KV-cache offload** to CPU/SSD for long-context workloads
 - **Fused MoE kernels** for sparse-expert models
@@ -146,7 +146,7 @@ These choices belong at architectural decision time, not as runtime tuning. Pin 
 
 ### Distributed Inference: Disaggregation and KV-Aware Routing
 
-Above a handful of replicas, the engine is no longer the whole story — the *routing and serving topology* is. Two 2026 patterns have moved into the mainstream Kubernetes stack:
+Above a handful of replicas, the engine is no longer the whole story — the *routing and serving topology* is. Two patterns are now part of the mainstream Kubernetes stack:
 
 - **Prefill/decode disaggregation**: prompt processing (prefill) is compute-bound and bursty; token generation (decode) is memory-bandwidth-bound and steady. Running them on separate pools, with the KV cache transferred between them, lets each scale on its own signal and stops long prompts from stalling everyone else's token stream.
 - **KV-cache-aware routing**: the router sends each request to the replica that already holds its prefix in cache (see Factor 12), weighed against queue depth and load — instead of round-robin, which throws prefix-cache hits away.
@@ -174,19 +174,18 @@ Go beyond CPU and memory for auto-scaling decisions:
 
 ## Compliance Checklist
 
-- [ ] Each process type is independently scalable with appropriate resource definitions
-- [ ] GPU workloads scale on GPU-specific metrics (utilization, memory), not CPU
-- [ ] AI provider rate limits (requests and tokens per time window) are enforced by a rate limiter shared across replicas and separate from concurrency caps, with bounded queues and retries that honor Retry-After
-- [ ] Cost budgets are enforced as scaling constraints — circuit breakers aligned with Factor 20 budget hierarchy
-- [ ] Auto-scaling signals include AI-specific metrics (queue depth, token throughput, cost rate)
-- [ ] Interactive and batch workloads use different scaling strategies
-- [ ] Multi-provider routing balances load across providers based on capacity and cost, and routes only to targets evaluated for the task
-- [ ] Batch processing is used for throughput-oriented workloads
-- [ ] Scale-down respects graceful shutdown (Factor 9) with drain timeouts
-- [ ] Scaling decisions and cost impact are observable (Factor 15)
-- [ ] Thinking-token budgets are configured per route (adaptive thinking + effort levels low/medium/high/xhigh/max) and rate-limited separately from output tokens
-- [ ] Inference placement (edge/NPU vs GPU vs cloud) is a routing decision, not hardcoded
-- [ ] Inference-engine choice (vLLM / SGLang / TensorRT-LLM) is pinned per release and measured in tokens/sec/dollar and tokens/sec/watt; deployments on maintenance-mode engines (e.g., TGI) have a migration plan
-- [ ] Multi-replica self-hosted inference uses KV-cache-aware routing (e.g., Gateway API Inference Extension, llm-d) rather than round-robin, and prefill/decode disaggregation is evaluated for long-context workloads
-- [ ] Inference optimizations (speculative decoding, FP4/INT4 quantization, continuous batching, PagedAttention) are evaluated as architectural levers, not runtime knobs
-- [ ] Spot/preemptible GPU usage is tested for graceful drain and recovery (cross-ref Factor 9, Factor 13)
+- [ ] Each process type is independently scalable with appropriate resource definitions `core`
+- [ ] GPU workloads scale on GPU-specific metrics (utilization, memory), not CPU `recommended` `if:self-hosted`
+- [ ] AI provider rate limits (requests and tokens per time window) are enforced by a rate limiter shared across replicas and separate from concurrency caps, with bounded queues and retries that honor Retry-After `core` `if:ai`
+- [ ] Cost budgets are enforced as scaling constraints — circuit breakers aligned with Factor 20 budget hierarchy `recommended` `if:ai`
+- [ ] Auto-scaling signals include AI-specific metrics (queue depth, token throughput, cost rate) `recommended` `if:ai`
+- [ ] Interactive and batch workloads use different scaling strategies `recommended` `if:ai`
+- [ ] Multi-provider routing balances load across providers based on capacity and cost, and routes only to targets evaluated for the task `recommended` `if:ai`
+- [ ] Batch processing is used for throughput-oriented workloads `optional` `if:ai`
+- [ ] Scale-down respects graceful shutdown (Factor 9) with drain timeouts `core`
+- [ ] Scaling decisions and cost impact are observable (Factor 15) `recommended`
+- [ ] Thinking tokens count against per-route token budgets and per-tenant rate limits `recommended` `if:ai`
+- [ ] Inference placement (edge/NPU vs GPU vs cloud) is a routing decision, not hardcoded `optional` `if:ai`
+- [ ] The inference engine is pinned per release and measured in throughput per dollar and per watt; an engine in maintenance mode has a migration plan `recommended` `if:self-hosted`
+- [ ] Multi-replica self-hosted inference routes requests on KV-cache affinity rather than round-robin `optional` `if:self-hosted`
+- [ ] Inference optimizations (speculative decoding, FP4/INT4 quantization, continuous batching, PagedAttention) are evaluated as architectural levers, not runtime knobs `optional` `if:self-hosted`
