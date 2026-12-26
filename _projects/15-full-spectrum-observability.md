@@ -32,6 +32,7 @@ This merged and updated factor creates a unified observability strategy that cov
 
 ### AI-Assisted Development
 - AI tools can help interpret logs, suggest alert thresholds, and generate dashboards. But the telemetry itself must be intentionally designed, not generated after the fact.
+- Coding agents are observable like any other agent. Their sessions emit telemetry — tokens and cost per session, tools invoked, commands run, files changed, approvals requested and denied — attributed to a developer or a pipeline, so spend can be attributed (Factor 20) and an incident can be reconstructed (Factor 8).
 
 ### AI-Native Applications
 - **Token economics**: Every LLM call has a cost. Track input tokens, output tokens, model used, and cost per request, per user, per feature.
@@ -209,7 +210,7 @@ Metric names follow the same convention (e.g., `gen_ai.client.token.usage`). Tre
 
 ### Carbon and Energy as a Standard Metric
 
-Sustainability metrics moved from "nice to have" to dashboard-default in 2026. Google's disclosure benchmark of ~0.24 Wh and ~0.03 gCO₂e (plus ~0.26 mL of water) per median Gemini text prompt set the public reference. EU procurement and several enterprise vendor reviews now require Wh-per-100-tokens and gCO₂e-per-request reporting. Stanford AI Index emphasizes tokens-per-second-per-watt and tokens-per-joule as serving efficiency metrics.
+Energy and carbon per request can be estimated, and a public reference point exists: Google estimated that a median Gemini Apps text prompt uses 0.24 Wh of energy, emits 0.03 gCO₂e, and consumes 0.26 mL of water ([Google Cloud, August 2025](https://cloud.google.com/blog/products/infrastructure/measuring-the-environmental-impact-of-ai-inference)). The figure matters less than the method: it states what is counted — idle capacity, data-center overhead, and water included — which is what makes two estimates comparable. For self-hosted inference, tokens per joule and tokens per second per watt measure serving efficiency directly.
 
 Track these per request, and label them as estimates — record the estimation method and the grid-intensity source with each value:
 
@@ -237,6 +238,14 @@ Multi-provider routing and fallback chains (cross-ref Factor 14, Factor 20) sile
 
 Alert when fallback rate exceeds expected baseline (typically <1%). Most teams discover fallback drift only on the cost report.
 
+### User Feedback as Telemetry
+
+Explicit signals (ratings, corrections, edits to a generated draft) and implicit ones (retries, abandonment, escalation to a human) are the cheapest labeled data an AI feature produces — if they can be joined to what produced them:
+
+- **Capture each signal against the trace** of the response it refers to, so a complaint leads to the exact prompt version, model version, and retrieved context.
+- **Review negative feedback on a cadence**, and sort it: a model failure, a retrieval failure, a guardrail false positive, or a product problem.
+- **Promote confirmed failures into the eval dataset** (Factor 6), under the same PII rules as any other logged content, so the failure cannot return unnoticed.
+
 ### Trace Sampling for High-Volume AI Traffic
 
 LLM-call traces are large (full prompts, full completions). At scale, full-fidelity tracing is unaffordable. Use stratified sampling:
@@ -255,23 +264,25 @@ Make the sampling rule explicit in code, not in the observability vendor's UI �
 
 ## Compliance Checklist
 
-- [ ] All AI operations emit structured log events with token counts, cost, latency, and model version
-- [ ] Distributed traces span the full AI pipeline (retrieval → generation → safety check)
-- [ ] Token economics metrics are tracked by model, provider, feature, and tenant
-- [ ] Quality metrics from online evaluation are tracked and visualized
-- [ ] Safety monitoring tracks guardrail triggers, PII detections, and content filter activations
-- [ ] Cost dashboards show spend by feature, model, and tenant with budget tracking
-- [ ] Alert rules cover cost anomalies, quality regressions, safety spikes, and provider degradation
-- [ ] Prompt and completion logging respects PII policies (redacted or hashed)
-- [ ] Business outcomes (adoption, task completion, revenue impact) are tracked per AI feature
-- [ ] Observability data is retained long enough to support trend analysis and incident investigation
-- [ ] Telemetry conforms to a pinned version of the OpenTelemetry GenAI semantic conventions (`gen_ai.*` attributes and metrics), and trace context propagates into MCP tool calls via `_meta`
-- [ ] Carbon-per-request and energy-per-request are tracked as standard metrics, with regional grid factors
-- [ ] Thinking-token ratio is monitored per route as a saturation signal
-- [ ] Computer-use action traces are captured (with screenshot redaction) when computer-use agents are deployed
-- [ ] Voice/realtime workloads track TTFT, end-of-turn latency, and barge-in latency
-- [ ] Agent memory read/write/forget operations are emitted as observable events (cross-ref Factor 19)
-- [ ] Fallback-drift detection alerts when multi-provider fallback rate exceeds baseline
-- [ ] Model refusals are counted per category and alert on spikes after model or prompt changes
-- [ ] Agent runs report steps and cost per completed task, not only per call
-- [ ] Trace sampling is explicitly defined in code (100% on errors/guardrails/HITL; statistical sample on normal traffic)
+- [ ] All AI operations emit structured log events with token counts, cost, latency, and model version `core` `if:ai`
+- [ ] Distributed traces span the full AI pipeline (retrieval → generation → safety check) `core` `if:ai`
+- [ ] Token economics metrics are tracked by model, provider, feature, and tenant `core` `if:ai`
+- [ ] Quality metrics from online evaluation are tracked and visualized `recommended` `if:ai`
+- [ ] Safety monitoring tracks guardrail triggers, PII detections, and content filter activations `core` `if:ai`
+- [ ] Cost dashboards show spend by feature, model, and tenant with budget tracking `recommended` `if:ai`
+- [ ] Alert rules cover cost anomalies, quality regressions, safety spikes, and provider degradation `core` `if:ai`
+- [ ] Prompt and completion logging respects PII policies (redacted or hashed) `core` `if:ai`
+- [ ] Business outcomes (adoption, task completion, revenue impact) are tracked per AI feature `recommended` `if:ai`
+- [ ] Observability data is retained long enough to support trend analysis and incident investigation `recommended`
+- [ ] Telemetry conforms to a pinned version of the OpenTelemetry GenAI semantic conventions (`gen_ai.*` attributes and metrics), and trace context propagates into MCP tool calls via `_meta` `recommended` `if:ai`
+- [ ] Carbon-per-request and energy-per-request are tracked as standard metrics, with regional grid factors `optional` `if:ai`
+- [ ] Thinking-token ratio is monitored per route as a saturation signal `recommended` `if:ai`
+- [ ] Computer-use action traces are captured (with screenshot redaction) when computer-use agents are deployed `core` `if:computer-use`
+- [ ] Voice/realtime workloads track TTFT, end-of-turn latency, and barge-in latency `recommended` `if:voice`
+- [ ] Agent memory read/write/forget operations are emitted as observable events (cross-ref Factor 19) `recommended` `if:memory`
+- [ ] Fallback-drift detection alerts when multi-provider fallback rate exceeds baseline `recommended` `if:ai`
+- [ ] Model refusals are counted per category and alert on spikes after model or prompt changes `recommended` `if:ai`
+- [ ] Agent runs report steps and cost per completed task, not only per call `recommended` `if:agents`
+- [ ] Trace sampling is explicitly defined in code (100% on errors/guardrails/HITL; statistical sample on normal traffic) `recommended` `if:ai`
+- [ ] AI SLOs for quality, cost, and safety have stated indicators, targets, and error budgets, and the safety SLO tracks guardrail false-positive and false-negative rates, not only activations `recommended` `if:ai`
+- [ ] User feedback is captured against the trace of the response it refers to, and confirmed failures are added to the eval dataset `recommended` `if:ai`

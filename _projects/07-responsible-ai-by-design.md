@@ -116,20 +116,22 @@ Detection remains useful — to log, alert, and raise the attacker's cost — as
 
 ### OWASP Top 10s as the Threat Checklist
 
-Two OWASP GenAI Security Project lists are the common vocabulary for AI threats in reviews and audits: the [**Top 10 for LLM Applications (2025)**](https://genai.owasp.org/llm-top-10/) and the **Top 10 for Agentic Applications (2026)**, published in December 2025. Map each entry to a control and to an adversarial eval (see Red Teaming below):
+Two OWASP GenAI Security Project lists are the common vocabulary for AI threats in reviews and audits: the [**Top 10 for LLM Applications**](https://genai.owasp.org/top-10-for-llm-applications-2026/) and the [**Top 10 for Agentic Applications**](https://genai.owasp.org/top-10-for-agentic-applications-2026/). Map each entry of the current editions to a control and to an adversarial eval (see Red Teaming below). The tables use the 2026 editions; the LLM list was republished on 4 August 2026.
 
-| OWASP LLM Top 10 (2025) | Primary factors |
+| OWASP LLM Top 10 (2026) | Primary factors |
 |---|---|
 | LLM01 Prompt Injection | F7 (this factor), F18 |
 | LLM02 Sensitive Information Disclosure | F7 PII handling, F19 |
-| LLM03 Supply Chain | F3, F5 |
-| LLM04 Data and Model Poisoning | F7 data governance, F16 |
-| LLM05 Improper Output Handling | F2 output schemas, F7 |
-| LLM06 Excessive Agency | F8, F18 |
-| LLM07 System Prompt Leakage | F4 (no secrets in prompts), F17 |
-| LLM08 Vector and Embedding Weaknesses | F10, F12, F19 |
-| LLM09 Misinformation | F6, F7 |
-| LLM10 Unbounded Consumption | F14, F20 |
+| LLM03 Excessive Agency | F8, F18 |
+| LLM04 Supply Chain | F3, F5 |
+| LLM05 Data and Model Poisoning | F7 data governance, F16 |
+| LLM06 Unbounded Consumption | F14, F20 |
+| LLM07 Misinformation | F6, F7 |
+| LLM08 Hidden Context Exposure | F4 (no secrets in prompts), F17 |
+| LLM09 Vector and Embedding Weaknesses | F10, F12, F19 |
+| LLM10 Improper Output Handling | F2 output schemas, F7 |
+
+Numbers move between editions — LLM03 was Supply Chain in 2025 and is Excessive Agency in 2026, and Hidden Context Exposure takes the place of the 2025 entry System Prompt Leakage — so cite an entry with its year (`LLM03:2026`), and re-map your controls when a new edition appears.
 
 | OWASP Agentic Top 10 (2026) | Primary factors |
 |---|---|
@@ -143,6 +145,8 @@ Two OWASP GenAI Security Project lists are the common vocabulary for AI threats 
 | ASI08 Cascading Failures | F13, F18 |
 | ASI09 Human-Agent Trust Exploitation | F7 human-in-the-loop, F18 |
 | ASI10 Rogue Agents | F15, F18 |
+
+The same project now hosts the [Agent Control Standard (ACS)](https://genai.owasp.org/resource/agent-control-standard-acs/), donated to it in September 2026: an open standard for making agents inspectable and controllable at runtime, through hooks in the agent platform and declarative, portable controls. That is the mechanism Guiding Principle 3 asks for — enforcement in code, outside the model. It is new and carries no version number yet, so follow it rather than build to it.
 
 ### PII Handling
 Detect and handle personally identifiable information at system boundaries — emails, phone numbers, national ID numbers, payment card numbers, addresses, dates of birth, and whatever identifiers your domain adds:
@@ -180,7 +184,26 @@ Make AI decisions auditable:
 - **Attribution**: When RAG is used, cite the source documents.
 - **Decision records**: For important decisions, log observable facts — model and prompt versions, retrieved sources, tool calls with sanitized arguments, policy decisions, approvals, results, and any rationale the API exposes. Do not treat reasoning text or reasoning summaries as proof of why the model decided: research shows models' stated reasoning is not always faithful to what drove the answer ([Anthropic, 2025](https://www.anthropic.com/research/reasoning-models-dont-say-think)), and many providers return only summaries.
 - **Confidence indicators**: Surface calibrated confidence to users and downstream systems.
-- **Appeal mechanisms**: Provide paths for users to contest AI decisions.
+- **Appeal mechanisms**: Provide paths for users to contest AI decisions (see below — for some decisions this is a legal right).
+
+### Automated Decisions: Review and Explanation
+
+When an AI system makes, or materially shapes, a decision about a person — credit, hiring, pricing, access to a service, moderation — that person has rights the architecture must be able to honor:
+
+| Regime | What the person can require | Applies to |
+|--------|-----------------------------|------------|
+| **LGPD Art. 20** (Brazil) | Review of the decision, and clear information on the criteria and procedures used, with trade secrets respected | Decisions made solely by automated processing of personal data that affect the person's interests, profiling included |
+| **GDPR Art. 22** (EU) | Not to be subject to such a decision unless an exception applies; where one does, human intervention, the chance to state a point of view, and to contest the decision | Decisions based solely on automated processing that produce legal or similarly significant effects |
+| **EU AI Act Art. 86** | A clear, meaningful explanation of the AI system's role in the decision and of the main elements of the decision | Decisions a deployer takes on the output of an Annex III high-risk system (critical infrastructure excepted), with legal or similarly significant effects that the person considers adverse to their health, safety, or fundamental rights |
+
+What that takes:
+
+- **Know which decisions are solely automated.** A person who routinely signs off on the model's output does not make the decision human. Meaningful involvement means someone with the authority and the information to change the outcome ([Article 29 Working Party, Guidelines on Automated individual decision-making and Profiling, WP251rev.01](https://ec.europa.eu/newsroom/article29/items/612053)).
+- **Keep what an explanation needs.** The decision record described under Transparency and Explainability — model and prompt versions, retrieved sources, the policy or threshold applied — is what lets you state the main criteria later. It cannot be reconstructed after the fact.
+- **Make the review able to change the outcome.** The reviewer sees the record and can overturn the decision. Re-running the same model on the same input is not a review.
+- **Give the request a path.** People can ask for review without knowing whom to email, and each request is tracked to closure with timestamps.
+
+Further reading: [LGPD, Lei 13.709/2018, Art. 20](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm).
 
 ### Data Governance for AI
 AI systems consume, generate, and store data with unique governance challenges:
@@ -203,7 +226,7 @@ AI applications that process personal data must comply with data protection regu
 - **Data Processing Impact Assessment (DPIA)**: High-risk AI features — those that profile users, make automated decisions, or process sensitive data — require a DPIA before launch.
 - **Cross-border data transfers**: When AI models or APIs are hosted in a different jurisdiction than the user's data, ensure adequate transfer mechanisms (SCCs, adequacy decisions) are in place.
 - **Data processor agreements**: Third-party AI providers (model APIs, embedding services) are data processors. Ensure DPAs are signed and their data handling policies are compatible with your obligations.
-- **Brazil beyond LGPD**: the AI bill PL 2338/2023, passed by the Senate in December 2024, was still awaiting a vote in the Chamber of Deputies as of late 2026, so none of it is in force. Its risk-based structure mirrors the EU AI Act, so systems built to the EU structure below will map onto it; track it rather than build to a draft.
+- **Brazil beyond LGPD**: the AI bill PL 2338/2023, passed by the Senate in December 2024, is under urgent procedure in the Chamber of Deputies and, as of late December 2026, still awaits a plenary vote there ([Câmara dos Deputados, PL 2338/2023](https://www.camara.leg.br/propostas-legislativas/2487262)), so none of it is in force. Its risk-based structure mirrors the EU AI Act, so systems built to the EU structure below will map onto it; track it rather than build to a draft.
 
 ### EU AI Act Compliance
 The EU AI Act establishes a risk-based classification framework that imposes architectural requirements on AI systems. Unlike GDPR (which focuses on data), the AI Act regulates the *AI system itself* — how it's built, tested, deployed, and monitored. Compliance is not optional for systems operating in or affecting EU citizens.
@@ -219,6 +242,20 @@ The EU AI Act establishes a risk-based classification framework that imposes arc
 | **Transparency to deployers** (Art. 13) | Instructions for use, capabilities, and limitations |
 | **Human oversight** (Art. 14) | People can understand, monitor, and override the system, including stopping it |
 | **Accuracy, robustness, cybersecurity** (Art. 15) | Declared and tested accuracy levels; robustness against adversarial inputs and edge cases; protection against manipulation of training data and inputs |
+
+**Role determines which obligations are yours.** The table above is the *provider's* list — the party that develops a high-risk system, or has it developed, and places it on the market or puts it into service under its own name. A team that uses someone else's system under its own authority is a *deployer*, with a shorter list of its own (Art. 26):
+
+| Deployer obligation (high-risk systems) | What it takes |
+|------------------------------------------|---------------|
+| Use the system according to the provider's instructions for use | The instructions are kept with the system's configuration, and departures from them are reviewed |
+| Assign human oversight to people with the competence, training, and authority for it | Named roles, not "someone on the team" (Factor 18) |
+| Keep input data under your control relevant and sufficiently representative | Input validation and data-quality checks |
+| Monitor operation; suspend use and inform the provider and the authority when the system presents a risk; report serious incidents | Monitoring, and an incident path that reaches the provider (see Incident Response below) |
+| Keep the logs the system generates, where they are under your control, for at least six months unless other law sets a different period | Retention configured in the observability pipeline (Factor 15) |
+| Tell workers and their representatives before workplace use, and tell people subject to decisions made or assisted by an Annex III system | Notices at the point of use |
+| Complete a fundamental rights impact assessment before first use (Art. 27) | Required of bodies governed by public law, private entities providing public services, and deployers of the credit-scoring and life- and health-insurance systems in Annex III point 5(b) and (c) |
+
+**A deployer can become a provider** (Art. 25). Putting your name or trademark on a high-risk system, modifying it substantially, or changing the intended purpose of a system — a general-purpose one included — so that it becomes high-risk makes you its provider, with the full list above. Building a hiring or credit product on a general-purpose model is the usual way a team crosses that line without noticing. Record the role next to the risk classification, and revisit both when the purpose changes.
 
 Limited-risk systems such as chatbots carry transparency duties instead: users must know they are interacting with an AI system, and AI-generated content must be labeled (Article 50, below). High-risk systems also need a conformity assessment — internal or third-party depending on the category — registration in the EU database, and CE marking before they are placed on the EU market.
 
@@ -252,11 +289,13 @@ The Omnibus moved deadlines; it did not remove obligations. High-risk requiremen
 
 ### Article 50: Content Provenance and Watermarking
 
-EU AI Act Article 50 imposes **transparency obligations on AI-generated and AI-manipulated content**. Since 2 Aug 2026, providers and deployers of generative AI systems must ensure the following (generative systems already on the market before that date have until 2 Dec 2026 for the machine-readable marking in Art. 50(2)):
+EU AI Act Article 50 imposes **transparency obligations on AI-generated and AI-manipulated content**. Since 2 Aug 2026, providers and deployers of generative AI systems must ensure the following (the transition period for the machine-readable marking in Art. 50(2), granted to generative systems already on the market before that date, ended on 2 Dec 2026):
 
 - AI-generated images, audio, video, and text are **detectable as AI-generated** through machine-readable signals (watermarks, metadata, cryptographic provenance, or other techniques)
 - Deepfakes are clearly disclosed
 - AI-generated text published to inform the public on matters of public interest is disclosed (with limited exceptions for editorial review)
+
+**Code of practice and guidelines.** On 10 June 2026 the Commission published a voluntary [Code of Practice on marking and labelling of AI-generated content](https://digital-strategy.ec.europa.eu/en/policies/code-practice-ai-generated-content). Providers and deployers that sign it can rely on its measures to demonstrate compliance with Art. 50(2) and 50(4). The code adds no obligation beyond the AI Act and removes none: an organization that does not sign still has to meet Article 50, and shows it by its own means. The code comes with a set of EU icons for labelling, whose use is optional, and Commission [guidelines on the Article 50 transparency obligations](https://digital-strategy.ec.europa.eu/en/policies/guidelines-ai-transparency-obligations) address questions of scope.
 
 The two consolidating technical layers:
 
@@ -271,6 +310,10 @@ These are complementary, not alternatives. Production AI systems generating user
 - **Carry opt-out preferences** where you publish them, so crawlers can see that the content is not available for AI training.
 
 Open problem: C2PA-vs-watermark contradictions can arise when content is re-edited. Define your handling policy explicitly (re-sign, drop, flag).
+
+### Obligations in Other Jurisdictions
+
+This factor works through EU and Brazilian law because its examples come from them, not because they are the only regimes. AI-specific rules elsewhere — US state laws and national laws in Asia among them — are being adopted, amended, and suspended faster than a methodology page can follow, so they are not listed here. Keep a dated register instead, one entry per market you serve: the law, the obligations it creates for this system, the owner, the source, and the date the entry was last checked. Review it on a fixed cadence and whenever you enter a market.
 
 ### ISO/IEC 42001 and NIST AI RMF Alignment
 
@@ -330,6 +373,8 @@ AI incidents require specific response procedures:
 | **Sev 1 — harmful output** | Disable the affected feature | Root cause and affected scope within 1 hour; fix or guardrail within 4 hours; retrospective within 24 hours; regression case in the eval suite within a week |
 | **Sev 2 — bias detected** | Flag for investigation | Impact and scope quantified within 24 hours; mitigation within a week; enhanced monitoring afterwards |
 
+**"Disable the affected feature" has to be something you can do.** Every AI feature has a switch an operator can use without a deploy: off, or over to a non-AI fallback — a rule-based path, a human queue, or a plain message that the feature is unavailable. The switch is runtime configuration (Factor 4), its use is audited, and it is exercised on a schedule, because a switch first tried during an incident tends not to work. For agents, it stops the sessions already running, not only new ones (Factor 18).
+
 Regulatory clocks run in parallel with the technical response, from the moment of awareness:
 
 | Regime | Event | Deadline |
@@ -342,25 +387,34 @@ Regulatory clocks run in parallel with the technical response, from the moment o
 | **GDPR** | Personal data breach | 72h, to the supervisory authority |
 | **LGPD** | Personal data breach | 3 working days, to the ANPD (Resolution CD/ANPD 15/2024) |
 
-One incident can trigger several regimes at once — a prompt-injection exfiltration from a high-risk system can be an AI Act serious incident, a CRA severe incident, and a personal-data breach. Decide in advance who owns each clock, and log the moment of awareness with a timestamp you can defend (cross-ref Factor 20's AI incident log).
+One incident can trigger several regimes at once — a prompt-injection exfiltration from a high-risk system can be an AI Act serious incident, a CRA severe incident, and a personal-data breach. Decide in advance who owns each clock, and log the moment of awareness with a timestamp you can defend.
+
+**Notes on Article 73.** Its limits are calendar days: EU time limits expressed in days include weekends and public holidays unless the text says "working days" (Regulation (EEC, Euratom) No 1182/71). The report is due immediately after a causal link between the system and the incident is established or reasonably likely, and never later than the limit; an incomplete initial report may be filed first and completed afterwards. Deployers that identify a serious incident inform the provider immediately (Art. 26(5)). Article 73 attaches to high-risk systems, so the duty starts on their application dates (see the timeline above). Build the pipeline before then: a 2-day limit leaves no time to improvise one.
+
+**AI incident log.** Reporting against a clock needs evidence that general application logs rarely hold. Keep an AI incident log, distinct from routine observability (Factor 15), that records for each incident the model version and inference parameters in use, sanitized input and output where data-minimization rules permit, the safety activations, and the timeline of detection and remediation — timestamped well enough to show when you became aware. Retain it for as long as the regimes that apply to you require.
 
 ## Compliance Checklist
 
-- [ ] Prompt injection is mitigated architecturally: every agent profile passes a Rule-of-Two review (private data / untrusted content / external action), with detection classifiers as an additional layer on user input and untrusted sources
-- [ ] OWASP LLM Top 10 (2025) and Agentic Top 10 (2026) risks are mapped to controls and covered by the adversarial eval suite
-- [ ] PII is detected at input and output boundaries with configurable handling policies
-- [ ] Content safety classifiers screen AI outputs before serving to users
-- [ ] Bias monitoring evaluates output quality, refusal rates, and sentiment across demographic segments on a defined cadence
-- [ ] Human-in-the-loop gates are defined for high-risk actions and low-confidence outputs
-- [ ] AI-generated content is clearly disclosed to users
-- [ ] Non-production environments use synthetic or effectively anonymized data (pseudonymized data counts as personal data), with automated PII scanning to prevent leaks and documented exceptions
-- [ ] Regulatory compliance (GDPR/LGPD) is addressed: legal basis, data minimization, right to erasure, and DPIA for high-risk AI features
-- [ ] EU AI Act risk classification is determined and documented for each AI system
-- [ ] High-risk AI systems implement mandatory requirements — risk management, data governance, technical documentation, record-keeping, transparency, human oversight, and accuracy/robustness testing — before their application date under Regulation (EU) 2026/1744 (2 Dec 2027 for Annex III, 2 Aug 2028 for Annex I)
-- [ ] An AI incident response playbook exists and is practiced, including the regulatory reporting clocks (EU AI Act Art. 73, Cyber Resilience Act, GDPR/LGPD) and an owner for each
-- [ ] Red teaming exercises run on a defined cadence with adversarial eval datasets maintained in CI
-- [ ] AI-generated content carries C2PA Content Credentials and/or SynthID-class watermarks (EU AI Act Article 50: applies since 2 Aug 2026; 2 Dec 2026 for generative systems already on the market)
-- [ ] An ISO/IEC 42001 AIMS or equivalent management system is in place, with cross-mapping to NIST AI RMF, ISO/IEC 27090, and EU AI Act controls
-- [ ] Training data, fine-tuning data, and RAG corpora carry license declarations captured in the AIBOM (Factor 5)
-- [ ] Crawlers and ingestion pipelines respect AI opt-out signals (robots.txt, noai/noimageai, C2PA training_mining)
-- [ ] EU AI Act Article 50 transparency disclosures (deepfakes, AI-generated public-interest text, system disclosure) are implemented at content-publish boundaries
+- [ ] Prompt injection is mitigated architecturally: every agent profile passes a Rule-of-Two review (private data / untrusted content / external action), with detection classifiers as an additional layer on user input and untrusted sources `core` `if:agents`
+- [ ] Risks in the current OWASP Top 10 for LLM Applications and Top 10 for Agentic Applications are mapped to controls and covered by the adversarial eval suite `recommended` `if:ai`
+- [ ] PII is detected at input and output boundaries with configurable handling policies `core` `if:ai` `if:personal-data`
+- [ ] Content safety classifiers screen AI outputs before serving to users `core` `if:ai`
+- [ ] Bias monitoring evaluates output quality, refusal rates, and sentiment across demographic segments on a defined cadence `recommended` `if:ai`
+- [ ] The triggers that send an action or an output to human review (risk tier, safety score, confidence threshold) are defined for each AI feature `core` `if:ai`
+- [ ] AI-generated content is clearly disclosed to users `core` `if:ai`
+- [ ] Non-production environments use synthetic or effectively anonymized data (pseudonymized data counts as personal data), with automated PII scanning to prevent leaks and documented exceptions `core` `if:personal-data`
+- [ ] Regulatory compliance (GDPR/LGPD) is addressed: legal basis, data minimization, right to erasure, and DPIA for high-risk AI features `core` `if:personal-data` `legal:eu` `legal:br`
+- [ ] EU AI Act role (provider, deployer, importer, or distributor) and risk classification are determined and documented for each AI system `core` `if:ai` `if:eu` `legal:eu`
+- [ ] Providers of high-risk AI systems implement the mandatory requirements — risk management, data governance, technical documentation, record-keeping, transparency, human oversight, and accuracy/robustness testing — and complete the conformity assessment before the application date for their category (EU AI Act Arts. 9–15 and 43) `core` `if:eu-high-risk` `legal:eu`
+- [ ] An AI incident response playbook exists and is practiced, including the regulatory reporting clocks (EU AI Act Art. 73, Cyber Resilience Act, GDPR/LGPD) and an owner for each `core` `if:ai`
+- [ ] Red teaming exercises run on a defined cadence with adversarial eval datasets maintained in CI `recommended` `if:ai`
+- [ ] AI-generated or manipulated content carries machine-readable, detectable marking — signed provenance metadata and, where the medium supports it, a watermark (EU AI Act Article 50(2)) `core` `if:ai` `if:eu` `legal:eu`
+- [ ] An ISO/IEC 42001 AIMS or equivalent management system is in place, with cross-mapping to NIST AI RMF, ISO/IEC 27090, and EU AI Act controls `optional` `if:ai`
+- [ ] Training data, fine-tuning data, and RAG corpora carry license declarations captured in the AIBOM (Factor 5) `recommended` `if:ai`
+- [ ] Crawlers and ingestion pipelines respect AI opt-out signals (robots.txt, noai/noimageai, C2PA training_mining) `recommended` `if:ai`
+- [ ] EU AI Act Article 50 transparency disclosures (deepfakes, AI-generated public-interest text, system disclosure) are implemented at content-publish boundaries `core` `if:ai` `if:eu` `legal:eu`
+- [ ] Deployers of high-risk AI systems follow the provider's instructions for use, assign trained human oversight, keep the system's logs, inform affected people, and complete a fundamental rights impact assessment where one is required (EU AI Act Arts. 26–27) `core` `if:eu-high-risk` `legal:eu`
+- [ ] People affected by a decision based solely on automated processing can have it reviewed, contest it, and learn the main criteria behind it (LGPD Art. 20, GDPR Art. 22, EU AI Act Art. 86) `core` `if:ai` `if:personal-data` `legal:eu` `legal:br`
+- [ ] Every AI feature can be switched off, or over to a non-AI fallback, by an operator without a deploy, and the switch is exercised on a schedule `core` `if:ai`
+- [ ] An AI incident log records the model version, sanitized inputs and outputs, safety activations, and the detection and remediation timeline, including the moment of awareness `recommended` `if:ai`
+- [ ] A dated register lists the AI-specific laws that apply in each market served, with an owner and the date each entry was last checked `recommended` `if:ai`

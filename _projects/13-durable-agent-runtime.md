@@ -172,15 +172,15 @@ Pair with Factor 8 (Identity) for tenant identity, Factor 14 (Adaptive Concurren
 
 ## Compliance Checklist
 
-- [ ] Long-running agent execution state is persisted in a durable runtime (Temporal, Restate, DBOS, Inngest, Dapr Workflows, or equivalent); an agent SDK or framework counts only when it runs on one of these or on a persistent checkpointer that resumes from the last completed step after a crash
-- [ ] Long-running MCP tool calls (tasks, multi round-trip requests) are journaled and polled from activities, and side-effecting MCP tools carry idempotency keys
-- [ ] Workflow definitions are deterministic — no direct I/O, no `datetime.now()`, no random IDs in workflow code
-- [ ] Tool calls are idempotent or guarded by deterministic idempotency keys derived from the workflow run and honored by the destination; attempts with an unknown outcome are reconciled before retry
-- [ ] Human-in-the-loop gates are implemented as durable interrupts (signals/events), not synchronous blocks
-- [ ] Recovery from worker preemption (spot GPU, OOM, deploy) is exercised in CI
-- [ ] Long-running workflow timeouts and step heartbeats are configured per activity
-- [ ] Step-by-step traces are emitted from the workflow engine and correlated with Factor 15 telemetry
-- [ ] Per-tool retry policies are bounded with exponential backoff and jitter
-- [ ] Workflow versioning is handled explicitly (engine versioning primitive or queue/task list separation)
-- [ ] In-flight workflow replay is tested against new code in CI before deploy
-- [ ] Workflows are tenant-scoped for isolation, rate limits, and cost attribution (cross-ref Factor 8, Factor 14, Factor 20)
+- [ ] Long-running agent execution state is persisted in a durable runtime (Temporal, Restate, DBOS, Inngest, Dapr Workflows, or equivalent); an agent SDK or framework counts only when it runs on one of these or on a persistent checkpointer that resumes from the last completed step after a crash `core` `if:long-running`
+- [ ] Long-running MCP tool calls (tasks, multi round-trip requests) are journaled and polled from activities, and side-effecting MCP tools carry idempotency keys `recommended` `if:long-running` `if:mcp`
+- [ ] Workflow definitions are deterministic — no direct I/O, no `datetime.now()`, no random IDs in workflow code `core` `if:long-running`
+- [ ] Tool calls are idempotent or guarded by deterministic idempotency keys derived from the workflow run and honored by the destination; attempts with an unknown outcome are reconciled before retry `core` `if:long-running`
+- [ ] Human-in-the-loop gates are implemented as durable interrupts (signals/events), not synchronous blocks `core` `if:long-running`
+- [ ] Recovery from worker preemption (spot GPU, OOM, deploy) is exercised in CI `recommended` `if:long-running`
+- [ ] Long-running workflow timeouts and step heartbeats are configured per activity `recommended` `if:long-running`
+- [ ] Step-by-step traces are emitted from the workflow engine and correlated with Factor 15 telemetry `recommended` `if:long-running`
+- [ ] Per-tool retry policies are bounded with exponential backoff and jitter `core` `if:long-running`
+- [ ] Workflow versioning is handled explicitly (engine versioning primitive or queue/task list separation) `recommended` `if:long-running`
+- [ ] In-flight workflow replay is tested against new code in CI before deploy `recommended` `if:long-running`
+- [ ] Workflows are tenant-scoped for isolation, rate limits, and cost attribution (cross-ref Factor 8, Factor 14, Factor 20) `recommended` `if:long-running`

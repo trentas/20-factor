@@ -38,6 +38,7 @@ The original factor focused on the relationship between a codebase and its deplo
 - AI-generated code is held to the same review, testing, and CI bar as human-written code — once it lands, it gets no second-class treatment in the codebase. Quality is judged by the gates it passed, not by its origin.
 - **Track AI authorship in metadata, not in source.** Commit trailers (`Assisted-by: claude-code`, `Co-authored-by:`), PR labels, or an audit log are the right surface for provenance — they enable measurement (AI contribution rate, review cycle deltas, defect rates by authorship class, ramp-up impact) without polluting the source with markers that rot. Inline comments like `// AI-generated` are an anti-pattern: they degrade as code is edited, create review bias, and make refactoring noisier. The codebase stays clean; the metadata layer carries the signal.
 - Context files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*.mdc`, `.github/copilot-instructions.md`) that guide AI coding assistants are themselves part of the codebase and should be versioned. `AGENTS.md` has emerged as the cross-tool convention and is now stewarded by the Agentic AI Foundation (Linux Foundation); the single-file `.cursorrules` is deprecated in favor of the `.cursor/rules/` directory. Agent Skills directories (`SKILL.md`, see Factor 2) belong in the same category: versioned, reviewed, and kept small.
+- **Context files are instructions an agent will follow, so treat a change to them like a change to CI.** A rules file, skill, or hook that tells the agent to skip tests, fetch a URL, or widen its own permissions is executed, not just read. Give these files a designated owner (for example, a `CODEOWNERS` entry), change them only through reviewed pull requests, and never let an agent's edit to its own instructions merge unreviewed (Factor 8). Further reading: OWASP, [Secure Coding with AI Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html).
 - **Autonomous coding agents** (Claude Code, Devin, Codex, GitHub Copilot coding agent) can create branches, write code, run tests, and open pull requests autonomously — increasingly as background agents running in cloud sandboxes. The codebase must be prepared for this: CI gates, evaluation suites (Factor 6), and ephemeral environments (Factor 11) must validate agent-generated changes without human intervention in the loop. The human reviews the output, not the process.
 
 ### AI-Native Applications
@@ -130,7 +131,7 @@ Rollback is a `git revert`, not a manual infrastructure change.
 
 ### AIBOM as a Build Output
 
-A Software Bill of Materials (SBOM) catalogs every software component in a release. For AI applications, this extends to an **AI Bill of Materials (AIBOM)** — also called an MLBOM — listing model identifiers, prompt versions, evaluation scores, and training data references. Generate AIBOMs in SPDX 3.0 (AI Profile) or CycloneDX 1.6 (ML Extension) format as part of the build pipeline (Factor 5).
+A Software Bill of Materials (SBOM) catalogs every software component in a release. For AI applications, this extends to an **AI Bill of Materials (AIBOM)** — also called an MLBOM — listing model identifiers, prompt versions, evaluation scores, and training data references. Generate the AIBOM in a standard SBOM format — SPDX (AI profile) or CycloneDX (ML-BOM) — as part of the build pipeline. Factor 5 owns the rule and its checklist item, and the format version belongs in the AIBOM itself, not in this page.
 
 The AIBOM is a versioned artifact alongside application code, answering: "What model is in this release? What prompt? What eval score did it achieve?" It is required for supply-chain audits and increasingly expected by enterprise procurement.
 
@@ -138,22 +139,23 @@ The AIBOM is a versioned artifact alongside application code, answering: "What m
 
 GitOps workflows often need encrypted values committed to the repository. [SOPS](https://github.com/getsops/sops) (now a CNCF project, formerly Mozilla SOPS) encrypts file values using AWS KMS, GCP KMS, or age keys — keeping structure visible in diffs while keeping values encrypted. [Sealed Secrets](https://github.com/bitnami-labs/sealed-secrets) for Kubernetes encrypts secrets with a cluster-side public key so only the cluster can decrypt them. Both patterns allow AI API keys, model registry tokens, and vector database credentials to be managed in Git without plaintext exposure.
 
+Ciphertext in Git is the third choice, not the first. Prefer no stored secret at all (workload identity), then a secrets manager, and commit encrypted values only where a GitOps flow needs them in the repository. Factor 4 states that order and owns the checklist items for credentials.
+
 ### Monorepo vs. Multi-repo
 The original factor's "one codebase, many deploys" still applies. Whether using a monorepo or multi-repo strategy, each deployable unit has a single codebase. Shared libraries are dependencies (Factor 3), not copy-pasted code.
 
 ## Compliance Checklist
 
-- [ ] All application code is in version control with a clear branching strategy
-- [ ] Infrastructure is defined as code (Terraform, Pulumi, CDK, etc.) and versioned
-- [ ] Deployment manifests are declarative and versioned (Helm, Kustomize, etc.)
-- [ ] CI/CD pipelines are defined as code, not configured through UIs
-- [ ] AI system prompts and templates are versioned alongside application code
-- [ ] Agent tool definitions and schemas are in the repository
-- [ ] Evaluation datasets and benchmarks are versioned artifacts
-- [ ] AI coding assistant context files are maintained and versioned
-- [ ] Feature specs (requirements, design, tasks) that drive coding agents are versioned in the repository and updated in the same change as the behavior they describe
-- [ ] AI authorship is tracked in commit metadata or PR labels (not in source comments) so contribution metrics — AI contribution rate, review cycle deltas, defect rates by authorship class — can be measured
-- [ ] Model configuration (selection, parameters) is declared in config files
-- [ ] Every production deployment is traceable to a specific commit
-- [ ] An AIBOM/MLBOM is generated as a build output in SPDX 3.0 or CycloneDX 1.6 format
-- [ ] Encrypted secrets committed to Git use SOPS or Sealed Secrets — no plaintext secrets in any branch
+- [ ] All application code is in version control with a clear branching strategy `core`
+- [ ] Infrastructure is defined as code (Terraform, Pulumi, CDK, etc.) and versioned `core`
+- [ ] Deployment manifests are declarative and versioned (Helm, Kustomize, etc.) `recommended`
+- [ ] CI/CD pipelines are defined as code, not configured through UIs `recommended`
+- [ ] AI system prompts and templates are versioned alongside application code `core` `if:ai`
+- [ ] Agent tool definitions and schemas are in the repository `core` `if:agents`
+- [ ] Evaluation datasets and benchmarks are versioned artifacts `core` `if:ai`
+- [ ] AI coding assistant context files are maintained and versioned `recommended` `if:ai-dev`
+- [ ] Feature specs (requirements, design, tasks) that drive coding agents are versioned in the repository and updated in the same change as the behavior they describe `recommended` `if:ai-dev`
+- [ ] AI authorship is tracked in commit metadata or PR labels (not in source comments) so contribution metrics — AI contribution rate, review cycle deltas, defect rates by authorship class — can be measured `recommended` `if:ai-dev`
+- [ ] Model configuration (selection, parameters) is declared in config files `core` `if:ai`
+- [ ] Every production deployment is traceable to a specific commit `core`
+- [ ] Files that instruct coding agents (context and rules files, skills, hooks) have a designated owner and change only through reviewed pull requests; an agent's edit to its own instructions never merges unreviewed `core` `if:ai-dev`

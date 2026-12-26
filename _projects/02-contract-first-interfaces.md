@@ -13,7 +13,7 @@ description: "Define interfaces before implementation — for APIs, events, and 
 
 ## Motivation
 
-The original "API First" factor recognized that modern applications are composed of services that communicate over well-defined interfaces. In 2025, the surface area of interfaces has expanded far beyond REST APIs. Services communicate via gRPC, GraphQL, event streams, and message queues. AI agents interact with the world through tool schemas. Models consume and produce structured data that must conform to contracts.
+The original "API First" factor recognized that modern applications are composed of services that communicate over well-defined interfaces. Since then, the surface area of interfaces has expanded far beyond REST APIs. Services communicate via gRPC, GraphQL, event streams, and message queues. AI agents interact with the world through tool schemas. Models consume and produce structured data that must conform to contracts.
 
 Contract-first design — specifying the interface before writing the implementation — prevents integration failures, enables parallel development, and makes systems composable. When AI agents are part of the system, contracts become even more critical: a poorly defined tool schema means an agent that misuses tools, hallucinates parameters, or fails silently.
 
@@ -128,7 +128,7 @@ A2A and MCP are complementary:
 
 In production, MCP traffic needs a control plane. An **MCP Gateway** in front of the servers is the usual shape when several agents, teams, or tenants share them; a single application can apply the same controls in its MCP host. Direct agent → MCP server connections without those controls suffice only for local development. Either way, production needs:
 
-- **OAuth 2.1 enforcement**: MCP's authorization spec builds on OAuth 2.1 (still an IETF draft). The gateway centralizes auth, scope, token rotation, and audit logging — application code doesn't reimplement it. As of 2026-07-28, clients register via **Client ID Metadata Documents** (Dynamic Client Registration is deprecated), validate the `iss` parameter on authorization responses (RFC 9207), and key stored credentials by issuer so they are never replayed against a different authorization server.
+- **OAuth 2.1 enforcement**: MCP's authorization spec builds on OAuth 2.1 (still an IETF draft). The gateway centralizes auth, scope, token rotation, and audit logging — application code doesn't reimplement it. As of 2026-07-28, clients register via **Client ID Metadata Documents** (Dynamic Client Registration is deprecated), validate the `iss` parameter on authorization responses (RFC 9207), and key stored credentials by issuer so they are never replayed against a different authorization server. Factor 8 owns the authorization rule and its checklist item.
 - **Header-based routing**: Streamable HTTP requests carry `Mcp-Method` and `Mcp-Name` headers (and tools can mirror selected parameters into `Mcp-Param-*` headers), so the gateway can route, authorize, and rate-limit without parsing the JSON-RPC body. Never mirror secrets or PII into headers. Because decisions are made on the headers, the server must reject a request whose headers disagree with its body — otherwise a caller authorized for one tool can invoke another.
 - **Tool catalog**: a single `tools/list` aggregating servers across the org, with versioning, deprecation flags, and per-tenant exposure rules.
 - **Rate limiting and budget enforcement**: per-tool, per-tenant, per-agent — enforced at the gateway, not in each server.
@@ -177,11 +177,11 @@ A skill is instructions, not enforcement. Limits such as "at most 500 invoices p
 
 For multi-agent systems that span teams, organizations, or vendors, A2A's Agent Cards work but discovery becomes the bottleneck — how does an orchestrator find a "research agent" without hardcoding URLs? The **AGNTCY Agent Directory Service** (DNS-like discovery for agents) emerged to fill this gap. Agents publish capability declarations to a directory; orchestrators query the directory by capability rather than by name.
 
-The directory service entry is itself a contract. Treat it as part of the same contract-first discipline: review, version, and test the capabilities you publish.
+The directory service entry is itself a contract. Treat it as part of the same contract-first discipline: review, version, and test the capabilities you publish. A directory is optional: it earns its place when agents are discovered across organizational boundaries, and inside one organization attaching agents through configuration (Factor 10) is enough.
 
 ### OTel GenAI Semantic Conventions
 
-Telemetry is also a contract. The **OpenTelemetry GenAI semantic conventions** define standard span and metric names for LLM calls, tool invocations, and agent steps. In June 2026 they moved to their own repository (`open-telemetry/semantic-conventions-genai`), and the `gen_ai.*` attributes are still at *Development* stability — names can change, so pin the convention version your instrumentation emits:
+Telemetry is also a contract — Factor 15 owns the rule and its checklist item. The **OpenTelemetry GenAI semantic conventions** define standard span and metric names for LLM calls, tool invocations, and agent steps. In June 2026 they moved to their own repository (`open-telemetry/semantic-conventions-genai`), and the `gen_ai.*` attributes are still at *Development* stability — names can change, so pin the convention version your instrumentation emits:
 
 - Inference: `gen_ai.operation.name` (`chat`, `invoke_agent`, `execute_tool`, …), `gen_ai.provider.name` (replaces the older `gen_ai.system`), `gen_ai.request.model`, `gen_ai.response.finish_reasons`
 - Usage: `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens`, `gen_ai.usage.reasoning.output_tokens`
@@ -205,21 +205,19 @@ Adopting these conventions makes traces portable across tools (Langfuse, LangSmi
 
 ## Compliance Checklist
 
-- [ ] All service APIs have machine-readable contract definitions (OpenAPI, protobuf, GraphQL SDL)
-- [ ] Contracts are written before implementations and stored in version control
-- [ ] Asynchronous event interfaces have schema definitions (AsyncAPI, CloudEvents)
-- [ ] AI agent tool definitions include typed parameters with descriptions and constraints (MCP tool schemas preferred)
-- [ ] Agent-to-agent interfaces use standardized protocols (A2A) with machine-readable capability declarations
-- [ ] LLM structured output schemas are explicitly defined and validated at runtime
-- [ ] Contract tests verify that implementations match their specifications
-- [ ] Contracts are versioned with clear compatibility and deprecation policies
-- [ ] Schema descriptions are written to be useful for both humans and AI models
-- [ ] Breaking changes go through a review process with migration plans
-- [ ] Cross-team interfaces have shared contract ownership and review processes
-- [ ] Production MCP servers sit behind one enforced control point — an MCP gateway, or equivalent controls in the MCP host — providing OAuth 2.1, rate limits, audit log, and circuit breakers
-- [ ] MCP servers and clients pin the protocol version they implement, use Streamable HTTP (not the deprecated HTTP+SSE) for remote transport, and track deprecated features (Roots, Sampling, Logging) against the 12-month deprecation window
-- [ ] Skills follow the Agent Skills specification (SKILL.md), are versioned and validated in CI, and carry no limits that only the skill text enforces
-- [ ] Cross-org agents are discoverable via an Agent Directory Service (e.g., AGNTCY) rather than hardcoded URLs
-- [ ] A2A Agent Cards declare their interfaces and protocol version, and cross-organization cards are signed and verified before use
-- [ ] Telemetry conforms to a pinned version of the OpenTelemetry GenAI semantic conventions for portable traces and metrics
-- [ ] MCP authorization uses OAuth 2.1 with scoped tokens and short-lived credentials, Client ID Metadata Documents for registration, and issuer (`iss`) validation
+- [ ] All service APIs have machine-readable contract definitions (OpenAPI, protobuf, GraphQL SDL) `core`
+- [ ] Contracts are written before implementations and stored in version control `recommended`
+- [ ] Asynchronous event interfaces have schema definitions (AsyncAPI, CloudEvents) `recommended`
+- [ ] AI agent tool definitions include typed parameters with descriptions and constraints `core` `if:agents`
+- [ ] Agent-to-agent interfaces that cross a team, framework, or organization boundary use a standard protocol (such as A2A) with machine-readable capability declarations `recommended` `if:multi-agent`
+- [ ] LLM structured output schemas are explicitly defined and validated at runtime `core` `if:ai`
+- [ ] Contract tests verify that implementations match their specifications `recommended`
+- [ ] Contracts are versioned with clear compatibility and deprecation policies `core`
+- [ ] Schema descriptions are written to be useful for both humans and AI models `recommended`
+- [ ] Breaking changes go through a review process with migration plans `recommended`
+- [ ] Cross-team interfaces have shared contract ownership and review processes `recommended`
+- [ ] Production MCP servers sit behind one enforced control point — an MCP gateway, or equivalent controls in the MCP host — providing authorization, rate limits, audit log, and circuit breakers `core` `if:mcp`
+- [ ] MCP servers and clients pin the protocol revision they implement and track the features it deprecates against the protocol's removal schedule `recommended` `if:mcp`
+- [ ] Skills follow the Agent Skills specification (SKILL.md), are versioned and validated in CI, and carry no limits that only the skill text enforces `recommended` `if:agents`
+- [ ] Cross-org agents are discoverable via an Agent Directory Service (e.g., AGNTCY) rather than hardcoded URLs `optional` `if:multi-agent`
+- [ ] A2A Agent Cards declare their interfaces and protocol version `recommended` `if:multi-agent`

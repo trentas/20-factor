@@ -33,7 +33,7 @@ This update retains the core principle and extends it for AI workloads:
 
 ### AI-Assisted Development
 - Development environments with local model serving need clean startup/shutdown to avoid GPU memory leaks during rapid iteration.
-- AI-powered development tools should start quickly and not block developer workflow with model loading times.
+- Coding-agent sessions and their sandboxes are disposable too: each starts from a clean checkout, keeps nothing worth saving outside the repository and the pull request, and is destroyed when the task ends (Factor 8, Factor 11).
 
 ### AI-Native Applications
 - **Model loading startup**: Loading a 7B parameter model into GPU memory takes 10-30 seconds. Loading a 70B model can take minutes. This fundamentally changes startup time expectations.
@@ -103,7 +103,7 @@ GPU nodes require careful handling before maintenance or scale-down:
 
 ### Spot and Preemptible GPU Instances
 
-GPU spot instances (AWS EC2 Spot, GCP Spot/Preemptible, Azure Spot) cost 60–90% less than on-demand but can be reclaimed with 30-second to 2-minute notice. Prepare for preemption:
+GPU spot instances (AWS EC2 Spot, GCP Spot VMs, Azure Spot) are priced well below on-demand and can be reclaimed on short notice — two minutes on AWS, 30 seconds on Google Cloud ([AWS, Spot Instance interruption notices](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/spot-instance-termination-notices.html); [Google Cloud, Spot VMs](https://cloud.google.com/compute/docs/instances/spot)). The discount varies by instance type and region, so take it from the provider's current price list. Prepare for preemption:
 
 - Register a SIGTERM handler that immediately stops accepting requests, drains in-flight inference, and saves checkpoint state before exit
 - Pair with Factor 13 (Durable Agent Runtime) for multi-step workflows that span preemption events — the workflow resumes on a new node from the last durable checkpoint
@@ -126,18 +126,18 @@ A process can die at any point, so a retried request must be safe to run again:
 
 ## Compliance Checklist
 
-- [ ] Processes have structured startup sequences with distinct liveness and readiness phases
-- [ ] Kubernetes (or equivalent) health checks distinguish between liveness, readiness, and startup probes
-- [ ] Startup probes allow sufficient time for model loading without being killed prematurely
-- [ ] Graceful shutdown drains in-flight requests before terminating
-- [ ] Shutdown unloads models through the serving engine's supported path, and GPU memory is verified free before the node takes new work
-- [ ] Drain timeouts are configured and handle the case where requests cannot complete in time
-- [ ] Streaming responses send proper completion signals during shutdown
-- [ ] Model loading is optimized through caching, preloading, or quantization
-- [ ] Request handling is idempotent to support crash recovery
-- [ ] SIGTERM handlers are registered and tested
-- [ ] Kubernetes PodDisruptionBudgets protect inference pods during node drain; GPU memory is verified released before the next pod schedules
-- [ ] Spot/preemptible GPU instance handling is tested: SIGTERM mid-inference triggers graceful drain and checkpoint before exit
-- [ ] CRIU checkpoint-restore is evaluated for model-serving pods with startup times exceeding readiness SLO targets
-- [ ] Remote MCP servers run as stateless, load-balanced replicas that finish or explicitly fail in-flight calls on shutdown
-- [ ] Agent sandboxes are single-use per session, with a pre-warmed pool sized to hide startup latency
+- [ ] Processes have structured startup sequences with distinct liveness and readiness phases `core`
+- [ ] Kubernetes (or equivalent) health checks distinguish between liveness, readiness, and startup probes `recommended`
+- [ ] Startup probes allow sufficient time for model loading without being killed prematurely `recommended` `if:self-hosted`
+- [ ] Graceful shutdown drains in-flight requests before terminating `core`
+- [ ] Shutdown unloads models through the serving engine's supported path, and GPU memory is verified free before the node takes new work `recommended` `if:self-hosted`
+- [ ] Drain timeouts are configured and handle the case where requests cannot complete in time `recommended`
+- [ ] Streaming responses send proper completion signals during shutdown `recommended` `if:ai`
+- [ ] Model loading is optimized through caching, preloading, or quantization `optional` `if:self-hosted`
+- [ ] Request handling is idempotent to support crash recovery `core`
+- [ ] SIGTERM handlers are registered and tested `core`
+- [ ] Kubernetes PodDisruptionBudgets protect inference pods during node drain; GPU memory is verified released before the next pod schedules `recommended` `if:self-hosted`
+- [ ] Spot/preemptible GPU instance handling is tested: SIGTERM mid-inference triggers graceful drain and checkpoint before exit `recommended` `if:self-hosted`
+- [ ] CRIU checkpoint-restore is evaluated for model-serving pods with startup times exceeding readiness SLO targets `optional` `if:self-hosted`
+- [ ] Remote MCP servers run as stateless, load-balanced replicas that finish or explicitly fail in-flight calls on shutdown `recommended` `if:mcp`
+- [ ] Agent sandboxes are single-use per session, with a pre-warmed pool sized to hide startup latency `recommended` `if:agents`

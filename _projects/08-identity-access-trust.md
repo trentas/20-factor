@@ -34,14 +34,16 @@ This update retains all traditional security requirements and extends them to co
 ## How AI Changes This
 
 ### AI-Assisted Development
-- AI coding assistants operate with the developer's permissions. Organizations must understand and control what data AI assistants can access during development (source code, documentation, internal APIs).
-- Code review by AI should not bypass human approval gates for security-sensitive changes.
+- A coding assistant or coding agent runs commands, edits files, installs packages, and pushes branches. By default it does so with the developer's permissions, so a compromised agent has the blast radius of a compromised workstation. Treat it as a privileged actor with its own identity, not as an extension of the person at the keyboard (see Coding Agents as Privileged Actors below).
+- Organizations must know and control what a coding agent can reach during development — source code, documentation, internal APIs, credentials on disk — and what it sends to its provider.
+- Review by an AI never replaces a human approval gate, and an agent never approves its own change.
 
 ### AI-Native Applications
 - **Agent identity**: Every AI agent needs a verifiable identity separate from the user it serves. Actions taken by an agent should be attributable to both the agent and the user who authorized it.
 - **Scoped permissions**: Agents should have explicit, minimal permission sets. An agent that summarizes documents doesn't need write access. An agent that drafts emails doesn't need database access.
 - **Bounded autonomy**: Define clear boundaries for what an agent can do autonomously vs. what requires human approval. These boundaries should be enforced architecturally, not just by prompt instructions.
 - **Trust delegation**: When a user authorizes an agent to act on their behalf, the agent's permissions should be a strict subset of the user's permissions, with additional constraints.
+- **Agents with no user behind them**: A scheduled or event-driven agent has no delegating user to borrow limits from. It runs under its own least-privilege role, and a named person answers for it (see Agent Ownership and Lifecycle below).
 
 ## In Practice
 
@@ -65,6 +67,18 @@ Two agents in the same system end up with very different shapes:
 | **Needs approval for** | Writing to external APIs | Issuing refunds, escalating to a manager, accessing billing |
 | **Never** | Deleting or sharing documents; reading or changing user records | Anything not granted above |
 | **Limits** | 10 actions and $0.50 per request | Approval requests expire after 5 minutes (consistent with Factor 7 triggers and Factor 18 execution) |
+
+### Agent Ownership and Lifecycle
+
+An agent is a non-human identity, and non-human identities outlive the projects that created them. Manage each one from creation to removal:
+
+| Stage | Rule |
+|-------|------|
+| **Inventory** | Every agent — production agents, scheduled jobs that call models, coding agents — is listed with its purpose, its credentials and tool grants, and where it runs |
+| **Owner** | Each entry names a human owner, and a successor when that person changes role. An agent without an owner is disabled, not left running |
+| **No delegating user** | An agent that acts on a schedule or an event, with no user behind it, runs under its own least-privilege role; its owner approves that role's permissions |
+| **Review** | Permissions and owners are re-confirmed on a cadence; unused grants are removed |
+| **Decommission** | Retiring an agent revokes its credentials and tokens, removes its tool grants and MCP registrations, and deletes or archives its memory under the retention policy (Factor 19). Stopping the process is not decommissioning |
 
 ### Trust Boundaries
 
@@ -153,6 +167,21 @@ Whatever the substrate:
 - **No secrets inside the sandbox**: credentials are injected at an egress proxy or by the tool layer, so code running in the sandbox — or a prompt-injected agent — cannot read them.
 - **Resource and time limits** (CPU, memory, disk, wall clock) enforced by the runtime, aligned with the agent's execution budget (Factor 18).
 
+### Coding Agents as Privileged Actors
+
+A coding agent reads untrusted text all day — issues, pull requests from forks, web pages, package READMEs, the output of third-party tools — while holding a shell, a repository, and often credentials. That is the lethal trifecta of Factor 7, sitting in the development environment. The same rules apply as for production agents:
+
+| Rule | What it means in development |
+|------|------------------------------|
+| **Own identity, least privilege** | The agent uses its own short-lived, task-scoped credentials. It never holds a developer's production credentials, deployment keys, or an organization-wide token |
+| **Sandbox and egress** | An agent that runs commands does so in a dev container, VM, or ephemeral cloud workspace with a scoped filesystem and an egress allowlist — on developer machines and in CI. Credential stores, SSH keys, and cloud CLI configuration are out of its reach |
+| **Rule of Two** | A session that reads untrusted content holds no secrets and cannot push, merge, or deploy without a human approving that step. Approval prompts alone are not the control: the sandbox and the missing credentials are |
+| **No self-approval** | Agent-authored changes merge only through protected branches, after a human reviews the full diff — not the agent's summary of it. The agent's identity cannot approve, merge, or bypass required checks |
+| **Allowlisted extensions** | MCP servers, plugins, skills, and hooks come from an organization allowlist, pinned (Factor 3). Tool descriptions and rules files are reviewed as instructions the agent will follow (Factor 1) |
+| **Secrets stay out of context** | `.env` files, keys, and credential files are excluded from what the agent can read; `.gitignore` does not do that |
+
+Agents in CI get the strictest version, because their input is whatever an outsider put in a pull request (Factor 5). Further reading: OWASP, [Secure Coding with AI Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secure_Coding_with_AI_Cheat_Sheet.html).
+
 ### Delegated Authority for Agent Payments
 
 When an agent can *pay*, delegated identity becomes delegated spending authority. A family of protocols emerged in 2025–2026 for agentic commerce, each at a different layer:
@@ -212,23 +241,30 @@ Attestation is also identity: a TEE-attested endpoint is a *verifiable identity*
 
 ## Compliance Checklist
 
-- [ ] Every AI agent has a unique, verifiable identity distinct from users and other services
-- [ ] Agent permissions are explicitly declared and enforced architecturally (not just via prompts)
-- [ ] Agent permissions are a strict subset of the delegating user's permissions
-- [ ] Bounded autonomy defines what agents can do without human approval
-- [ ] Human approval workflows exist for high-risk agent actions
-- [ ] All agent actions are audit-logged with agent ID, user ID, action, and result
-- [ ] Agent credentials use short-lived, scoped tokens with automatic rotation
-- [ ] Trust boundaries are enforced between users, agents, and tools
-- [ ] Rate limits and cost budgets are enforced per agent
-- [ ] Agent permission policies are reviewed regularly and follow least-privilege principles
-- [ ] Computer-use / browser-agent sessions run in per-session sandboxes with no inherited cookies, scoped action policy, and out-of-band confirmation for irreversible actions
-- [ ] Screenshots from computer-use sessions are redacted server-side and treated as PII at rest
-- [ ] Where the threat model requires protecting data in use from the infrastructure operator, inference runs in a GPU TEE (H100/H200/Blackwell Confidential Computing or equivalent), and GPU, VM, and workload attestation are verified before data is released
-- [ ] MCP authorization uses OAuth 2.1 with scoped, short-lived tokens, Client ID Metadata Documents for registration, and issuer (`iss`) validation (cross-ref Factor 2)
-- [ ] Multi-hop delegation uses token exchange (RFC 8693) so each hop carries a downscoped token naming both the user and the acting agent
-- [ ] Agents that execute code, shell commands, or browsers run in per-session sandboxes with kernel-level isolation (gVisor, microVM, or VM), egress allowlists, and no secrets inside the sandbox
-- [ ] Cross-organization agents are trusted only after verifying signed A2A Agent Cards against trusted issuers
-- [ ] Agent purchases run under user-signed, scoped, expiring mandates that the payment layer enforces
-- [ ] Agent workload identity is grounded in SPIFFE/SPIRE or platform workload-identity, not long-lived secrets
-- [ ] Conventional application security requirements are selected from OWASP ASVS by surface and risk and verified (authentication and sessions, access control, injection, output encoding, file uploads)
+- [ ] Every AI agent has a unique, verifiable identity distinct from users and other services `core` `if:agents`
+- [ ] Agent permissions are explicitly declared and enforced architecturally (not just via prompts) `core` `if:agents`
+- [ ] An agent acting for a user holds no more than that user's permissions; an agent with no delegating user runs under its own least-privilege role `core` `if:agents`
+- [ ] Bounded autonomy defines what agents can do without human approval `core` `if:agents`
+- [ ] Each approval-gated action names who may approve it, and approvers are authenticated and authorized for that action `core` `if:agents`
+- [ ] All agent actions are audit-logged with agent ID, user ID, action, and result `core` `if:agents`
+- [ ] Agent credentials use short-lived, scoped tokens with automatic rotation `core` `if:agents`
+- [ ] Trust boundaries are enforced between users, agents, and tools `core` `if:agents`
+- [ ] Rate limits and cost budgets are enforced per agent `recommended` `if:agents`
+- [ ] Agent permission policies are reviewed regularly and follow least-privilege principles `recommended` `if:agents`
+- [ ] Computer-use / browser-agent sessions run in per-session sandboxes with no inherited cookies, scoped action policy, and out-of-band confirmation for irreversible actions `core` `if:computer-use`
+- [ ] Screenshots from computer-use sessions are redacted server-side and treated as PII at rest `core` `if:computer-use`
+- [ ] Where the threat model requires protecting data in use from the infrastructure operator, inference runs in a GPU trusted execution environment, and GPU, VM, and workload attestation are verified before data is released `optional` `if:ai`
+- [ ] MCP authorization follows the pinned MCP revision's authorization specification, with scoped, short-lived tokens and issuer and audience validation `core` `if:mcp`
+- [ ] Multi-hop delegation uses token exchange (RFC 8693) so each hop carries a downscoped token naming both the user and the acting agent `recommended` `if:agents`
+- [ ] Agents that execute code, shell commands, or browsers run in per-session sandboxes with kernel-level isolation (gVisor, microVM, or VM), egress allowlists, and no secrets inside the sandbox `core` `if:agents`
+- [ ] Cross-organization agents are trusted only after verifying signed A2A Agent Cards against trusted issuers `core` `if:multi-agent`
+- [ ] Agent purchases run under user-signed, scoped, expiring mandates that the payment layer enforces `core` `if:payments`
+- [ ] Agent workload identity is grounded in SPIFFE/SPIRE or platform workload-identity, not long-lived secrets `recommended` `if:agents`
+- [ ] Conventional application security requirements are selected from OWASP ASVS by surface and risk and verified (authentication and sessions, access control, injection, output encoding, file uploads) `core`
+- [ ] Every agent is listed in an inventory with a named human owner, its purpose, and its credentials; an agent without an owner is disabled `core` `if:agents`
+- [ ] Decommissioning an agent revokes its credentials and tool grants and deletes or archives its memory `recommended` `if:agents`
+- [ ] Coding agents use their own least-privilege, short-lived credentials — never a developer's production credentials or an organization-wide token `core` `if:ai-dev`
+- [ ] Coding agents that run commands do so in a sandbox with a scoped filesystem and an egress allowlist, on developer machines and in CI `recommended` `if:ai-dev`
+- [ ] A coding-agent session that reads untrusted content (issues, fork pull requests, web pages, third-party tool output) holds no secrets and cannot push, merge, or deploy without human approval `core` `if:ai-dev`
+- [ ] Agent-authored changes merge only through protected branches after human review of the full diff; an agent identity cannot approve, merge, or bypass required checks `core` `if:ai-dev`
+- [ ] MCP servers, plugins, skills, and hooks available to coding agents come from an organization allowlist `recommended` `if:ai-dev`

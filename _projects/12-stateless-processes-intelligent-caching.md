@@ -34,7 +34,7 @@ This update retains the stateless process requirement and adds intelligent cachi
 > **Scope vs. Factor 13**: This factor covers (a) **stateless workers** (no in-process state survives a restart) and (b) **caching** (semantic, embedding, prefix/prompt cache, KV cache). It does **not** cover long-running agent execution state — multi-step plans, journaled tool calls, human-approval pauses across hours/days. Those belong to Factor 13 (Durable Agent Runtime). The two factors are complementary: workers are stateless; agent workflows are durable.
 
 ### AI-Assisted Development
-- AI coding assistants maintain conversation context — but this state lives in the tool (or the AI provider's session), not in the application process. The principle of stateless processes still applies.
+- A coding agent's conversation is process state: it ends with the session. Anything the next session — or a teammate's agent — needs is written where it survives: decisions and conventions in the repository's context files (Factor 1), task state in the issue or the pull request. Work that depends on one long-lived session's memory cannot be handed over or resumed.
 
 ### AI-Native Applications
 - **Semantic caching**: Two users asking "What's the refund policy?" and "How do I get a refund?" should potentially hit the same cached response. This requires similarity-based cache lookup, not exact-match.
@@ -76,7 +76,9 @@ Rules for the mechanism:
 **Scope the cache, or it becomes a leak and an attack surface.** A semantic cache serves an answer that was generated for someone else, which brings two failure modes:
 
 - **Cross-tenant and cross-permission leakage**: a response generated from tenant A's documents, or from data only an admin may see, is served to tenant B or a less-privileged user whose question happens to be similar. Key every entry by tenant *and* by the permission scope of the data that produced it, and bypass the cache for personalized answers.
-- **Cache poisoning**: an attacker elicits a manipulated answer once — for example through prompt injection in retrieved content — and the cache then serves it to every user whose query lands nearby in embedding space. Similarity thresholds are not a security boundary. Cache only responses that passed output guardrails (Factor 7), never cache responses built from untrusted tool output or web content, keep *shared* caches to vetted, FAQ-style content, and record which request produced each entry so a poisoned one can be traced and purged (OWASP LLM08, ASI06).
+- **Cache poisoning**: an attacker elicits a manipulated answer once — for example through prompt injection in retrieved content — and the cache then serves it to every user whose query lands nearby in embedding space. Similarity thresholds are not a security boundary. Cache only responses that passed output guardrails (Factor 7), never cache responses built from untrusted tool output or web content, keep *shared* caches to vetted, FAQ-style content, and record which request produced each entry so a poisoned one can be traced and purged (OWASP [LLM09:2026 Vector and Embedding Weaknesses](https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/); ASI06 Memory & Context Poisoning).
+
+**Semantic caching is a choice, not a default.** It pays on routes where many callers ask the same question over the same context — FAQ-style support, documentation search — and costs more than it saves where answers are personalized or context changes per request. Measure each route's hit rate, false-hit rate, and net saving after the embedding and lookup cost, and switch the cache off where the numbers do not justify it.
 
 ### Embedding Caching
 
@@ -98,15 +100,15 @@ Further reading: Python, [Data model — `object.__hash__`](https://docs.python.
 
 ### Provider-Level Prompt Caching
 
-Major LLM providers (Anthropic, OpenAI, Google) now offer **native prompt caching** as a first-class feature. When the prefix of a request matches a previously cached prefix, the provider reuses cached computation — reducing input token costs by up to 90–95% and latency by up to 85%. This is one of the highest-leverage cost optimizations available.
+Major LLM providers (Anthropic, OpenAI, Google) now offer **native prompt caching** as a first-class feature. When the prefix of a request matches a previously cached prefix, the provider reuses cached computation: cached input is billed at a fraction of the normal input price, and time to first token falls. How much depends on the provider, the model, and your hit rate, so take the figures from the provider's current price list and from your own usage data. For prompts with a long, stable prefix it is one of the highest-leverage cost optimizations available.
 
 Some providers cache eligible prefixes automatically; others require an explicit cache marker on the blocks to reuse. Either way, responses report cache writes and cache reads separately in their usage data: reads are billed at a fraction of the normal input price, and some providers charge a premium on writes. Track both per route — a hit rate that falls after a deploy usually means something now varies inside the prefix.
 
 **Design patterns that maximize provider cache hit rates:**
 - **Stable prefix, variable suffix**: Put system prompts, knowledge bases, and few-shot examples *before* the variable user content. The prefix must match byte-for-byte.
 - **Order matters**: Rearranging content invalidates the cache. Keep the order of system prompt sections consistent across requests.
-- **Minimum cacheable length**: Providers require a minimum prefix to activate caching, and it varies by model — for Anthropic it ranges from 512 tokens on the newest models to 4096 on some older ones, and it is not monotonic across generations. Below the threshold, caching silently no-ops, so re-check it whenever you change the pinned model.
-- **Cache lifetime**: Provider caches are ephemeral — a default 5-minute TTL, with a 1-hour TTL available (at a higher write cost) for bursty or low-traffic endpoints. High-traffic endpoints benefit most.
+- **Minimum cacheable length**: Providers require a minimum prefix to activate caching. It varies by provider and by model, and a newer model does not always have a lower one. Below the threshold, caching silently no-ops, so re-check it whenever you change the pinned model.
+- **Cache lifetime**: Provider caches are ephemeral — entries expire minutes after their last use, and some providers sell a longer lifetime at a higher write cost, which suits bursty or low-traffic endpoints. High-traffic endpoints benefit most.
 - **Multi-turn conversations**: In chat applications, the conversation history grows but the system prompt prefix stays the same — naturally benefiting from prefix caching.
 - **Deterministic tool lists**: Tool definitions render at the very start of the prompt, so a tool list whose order changes between requests invalidates everything after it. The MCP 2026-07-28 revision asks servers to return `tools/list` in deterministic order for exactly this reason; sort tool definitions in your own harness as well.
 - **Append-only history**: Change the conversation only by appending. Editing or deleting an earlier turn invalidates the cache from that point on — and on newer reasoning models it can also invalidate preserved reasoning state. When history must shrink, compact it at a deliberate checkpoint (Factor 17) instead of trimming a little on every turn.
@@ -156,13 +158,13 @@ The engine settings that matter most (names vary by engine):
 
 Further reading: vLLM, [Automatic Prefix Caching](https://docs.vllm.ai/en/latest/design/prefix_caching.html).
 
-When long system prompts or shared knowledge bases are prepended to every request, prefix caching can eliminate 80–90% of redundant prefill computation — the same economics as provider-side prompt caching but at the inference-engine level.
+When long system prompts or shared knowledge bases are prepended to every request, prefix caching removes the prefill computation for the shared part — the same economics as provider-side prompt caching but at the inference-engine level.
 
 At cluster scale the same idea moves into the router: **llm-d** (a CNCF Sandbox project built on vLLM) and the Kubernetes **Gateway API Inference Extension** route each request to the replica most likely to already hold its prefix in KV cache, instead of round-robin — a single replica's prefix cache is worth little if the load balancer scatters a conversation across the pool. See Factor 14 for disaggregated serving.
 
 ### Speculative Decoding
 
-Speculative decoding uses a small "draft" model to propose token sequences that the larger "target" model verifies in parallel. Because verification is cheaper than generation, this yields 2–6× throughput improvement for output-heavy workloads at no quality cost. EAGLE-3 achieves ~6.5× speedup in benchmark conditions.
+Speculative decoding uses a small "draft" model to propose token sequences that the larger "target" model verifies in parallel. Because verification is cheaper than generation, output-heavy workloads get faster, and with exact verification the output distribution does not change. The gain depends on how often the draft is accepted: the EAGLE-3 paper reports a speedup of up to 6.5× on its benchmarks ([Li et al., 2025](https://arxiv.org/abs/2503.01840)). Measure it on your own workload before enabling it.
 
 Requirements:
 - Draft and target models must share the same vocabulary/tokenizer
@@ -194,20 +196,18 @@ AI caches need careful invalidation strategies:
 
 ## Compliance Checklist
 
-- [ ] Application processes are stateless — no in-process state survives a restart
-- [ ] Conversation history and session data are stored in backing services
-- [ ] Semantic caching reduces redundant LLM calls for similar queries
-- [ ] Semantic cache entries are scoped by tenant and data-permission scope; only guardrail-passed responses built from trusted content are cached, and every entry can be traced and purged
-- [ ] Embedding caching avoids recomputation of embeddings for unchanged content
-- [ ] Provider-level prompt caching is enabled and prompts are structured for maximum cache hit rates (stable prefix, variable suffix)
-- [ ] Prompt caching metrics (hit rate, cost savings) are monitored
-- [ ] Conversation history is append-only between deliberate compaction points, and tool definitions are serialized in deterministic order
-- [ ] Cached MCP discovery results honor the server's `ttlMs` and `cacheScope` hints
-- [ ] Cache invalidation strategies account for time, content changes, and model updates
-- [ ] Cache hit rates and cost savings are monitored (Factor 15)
-- [ ] Any process instance can handle any request — no sticky sessions required
-- [ ] KV cache management is configured for self-hosted model serving
-- [ ] Cache storage itself is a backing service (Factor 10), not local process memory
-- [ ] Self-hosted inference engines have PagedAttention and prefix-tree KV caching configured; GPU memory utilization and prefix cache hit rate are monitored
-- [ ] Speculative decoding is evaluated for output-heavy task types and enabled where it improves throughput without quality loss
-- [ ] Multi-region cache replication strategy is defined (write-through vs. regional with fallback) and respects data residency constraints
+- [ ] Application processes are stateless — no in-process state survives a restart `core`
+- [ ] Conversation history and session data are stored in backing services `core` `if:ai`
+- [ ] Where semantic caching is used, its hit rate, false-hit rate, and net saving are measured per route, and it is switched off where it does not pay `recommended` `if:ai`
+- [ ] Semantic cache entries are scoped by tenant and data-permission scope; only guardrail-passed responses built from trusted content are cached, and every entry can be traced and purged `core` `if:ai`
+- [ ] Embedding caching avoids recomputation of embeddings for unchanged content `optional` `if:rag`
+- [ ] Provider-level prompt caching is enabled and prompts are structured for maximum cache hit rates (stable prefix, variable suffix) `recommended` `if:ai`
+- [ ] Prompt caching metrics (hit rate, cost savings) are monitored `recommended` `if:ai`
+- [ ] Conversation history is append-only between deliberate compaction points, and tool definitions are serialized in deterministic order `recommended` `if:ai`
+- [ ] Cached MCP discovery results honor the server's `ttlMs` and `cacheScope` hints `recommended` `if:mcp`
+- [ ] Cache invalidation strategies account for time, content changes, and model updates `recommended` `if:ai`
+- [ ] Any process instance can handle any request — no sticky sessions required `core`
+- [ ] Cache storage itself is a backing service (Factor 10), not local process memory `recommended`
+- [ ] Self-hosted inference engines have PagedAttention and prefix-tree KV caching configured; GPU memory utilization and prefix cache hit rate are monitored `optional` `if:self-hosted`
+- [ ] Speculative decoding is evaluated for output-heavy task types and enabled where it improves throughput without quality loss `optional` `if:self-hosted`
+- [ ] Multi-region cache replication strategy is defined (write-through vs. regional with fallback) and respects data residency constraints `optional`

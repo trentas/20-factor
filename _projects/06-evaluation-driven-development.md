@@ -46,7 +46,7 @@ This factor *is* the AI change. It exists because AI systems introduced non-dete
 | **Human** | Stakes are high or outputs are ambiguous | A sampled share of production outputs (for example 5%) on accuracy, helpfulness, and safety | Single reviewers hide disagreement |
 | **Agent trajectory** | The system is an agent | The outcome *and* the path — see below | A correct-looking final answer can hide a bad run |
 
-**LLM-as-judge rules.** Give the judge the user's question, the response, and a reference answer when one exists; score each dimension separately on an explicit scale (for example 1–5) with a rubric that says what each score means; and request structured output so scores are machine-readable. A judge is a model: version its prompt and model like any other (Factor 1, Factor 16) and calibrate it against humans before trusting it.
+**LLM-as-judge rules.** Give the judge the user's question, the response, and a reference answer when one exists; score each dimension separately on an explicit scale (for example 1–5) with a rubric that says what each score means; and request structured output so scores are machine-readable. A judge is a model: version its prompt and model like any other (Factor 1, Factor 16) and calibrate it against humans before trusting it. Don't let a model grade its own work unmeasured — LLM evaluators recognize and favor their own generations ([Panickssery et al., 2024](https://arxiv.org/abs/2404.13076)). Use a judge from a different model family than the system under test, or measure the judge's agreement with human labels on that system's outputs first.
 
 **Human evaluation rules.** Use at least two reviewers per sampled output so inter-annotator agreement can be measured, and escalate cases where reviewers disagree beyond a set threshold.
 
@@ -82,6 +82,7 @@ Golden datasets should:
 - Cover edge cases and adversarial inputs
 - Include diverse examples across all supported use cases
 - Be updated when new failure modes are discovered
+- Keep a held-out split that prompt tuning, few-shot selection, and automatic optimizers never see. Report release gates on it, and replace it once it has leaked into development (Factor 17)
 
 ### Versioning Eval Datasets at Scale
 
@@ -98,7 +99,7 @@ The pattern is the same across tools: **the repo holds an immutable pointer; the
 | **MLflow / W&B artifacts** | Run ID + artifact version in repo | Object store + tracking server | Tying eval datasets to specific training runs |
 | **S3 Object Versioning + manifest** | `dataset.manifest.json` (URIs + SHA256) | Versioned S3 bucket | Minimal tooling; full control |
 
-The non-negotiable: every eval result must be traceable to (model version, prompt version, **dataset version**, eval code version). A score of "87% accuracy" without all four is a number, not a measurement.
+The non-negotiable: every eval result must be traceable to (model version, prompt version, **dataset version**, eval code version) — plus the harness version when the system is an agent (see above). A score of "87% accuracy" without all of them is a number, not a measurement.
 
 ### Statistical Quality Gates
 Evaluations produce distributions, not single pass/fail results. Define gates per feature and per quality dimension:
@@ -146,7 +147,7 @@ LLM judges degrade over time as the underlying judge model is updated by the pro
 
 ### Public Benchmarks as Reference Points
 
-Public benchmarks provide a shared vocabulary for capability comparisons when evaluating models or tracking regression. Prefer current, discriminative benchmarks — older ones like MMLU, HellaSwag, and HumanEval are saturated at the frontier and no longer separate top models:
+Public benchmarks provide a shared vocabulary for capability comparisons when evaluating models or tracking regression. Prefer current, discriminative benchmarks — older ones like MMLU, HellaSwag, and HumanEval are saturated at the frontier and no longer separate top models. The table lists examples as of late 2026; benchmarks saturate and leak into training data, so check which ones still separate the models you are comparing before relying on any of them:
 
 | Benchmark | What it measures | Use case |
 |-----------|-----------------|----------|
@@ -185,23 +186,26 @@ Key selection criteria:
 - **LLM-as-judge**: Does it support model-graded evaluations? (all of the above)
 - **RAG-specific**: Does it have built-in RAG metrics? (RAGAS, DeepEval)
 
-The methodology is tool-agnostic — what matters is that evaluations exist, run in CI, and gate releases. Pick the tool that fits your stack, but keep the datasets and graders in your repository. Hosted eval platforms get retired like models do — OpenAI's hosted Evals platform goes read-only on 31 Oct 2026 and shuts down on 30 Nov 2026 — and an eval suite that lives only in a vendor's UI leaves with it (Factor 16).
+The methodology is tool-agnostic — what matters is that evaluations exist, run in CI, and gate releases. Pick the tool that fits your stack, but keep the datasets and graders in your repository. Hosted eval platforms get retired like models do — OpenAI shut down its hosted Evals API and dashboard on 30 Nov 2026 ([OpenAI, Deprecations](https://developers.openai.com/api/docs/deprecations)) — and an eval suite that lives only in a vendor's UI leaves with it (Factor 16).
 
 ## Compliance Checklist
 
-- [ ] Every AI feature has an evaluation suite with defined quality dimensions
-- [ ] Golden datasets exist, are immutably versioned (in-repo for small sets; manifest/hash pointing to object storage for large corpora), and cover core use cases and edge cases
-- [ ] Every recorded eval result is traceable to a specific (model version, prompt version, dataset version, eval code version) tuple
-- [ ] Evaluation suites run in CI and gate releases (Factor 5)
-- [ ] Statistical thresholds are defined for each quality dimension with confidence intervals
-- [ ] LLM-as-judge evaluations are calibrated against human judgments
-- [ ] Human evaluation processes exist for high-stakes or ambiguous outputs
-- [ ] Evaluation results are tracked over time to detect trends and regressions
-- [ ] New failure modes discovered in production are added to evaluation datasets
-- [ ] Model upgrades and prompt changes are evaluated before deployment
-- [ ] Online evaluation continuously monitors production output quality
-- [ ] Synthetic eval data generation pipelines exist to scale coverage beyond human-labeled examples
-- [ ] LLM-as-judge calibration is tracked against a locked human anchor set, with alerts for calibration drift
-- [ ] Public benchmarks (GPQA Diamond, SWE-bench Verified, Terminal-Bench, etc.) are used as reference points during model selection, not as primary eval gates
-- [ ] Agents are evaluated on full trajectories — end-state verification, tool selection and arguments, step and cost budgets — with repeated trials reporting pass^k
-- [ ] Eval datasets and graders live in the repository, not only in a hosted eval platform
+- [ ] Every AI feature has an evaluation suite with defined quality dimensions `core` `if:ai`
+- [ ] Golden datasets exist, are immutably versioned (in-repo for small sets; manifest/hash pointing to object storage for large corpora), and cover core use cases and edge cases `core` `if:ai`
+- [ ] Every recorded eval result is traceable to a specific (model version, prompt version, dataset version, eval code version) tuple, plus the harness version for agents `core` `if:ai`
+- [ ] Evaluation suites run in CI and gate releases (Factor 5) `core` `if:ai`
+- [ ] Statistical thresholds are defined for each quality dimension with confidence intervals `recommended` `if:ai`
+- [ ] LLM-as-judge evaluations are calibrated against human judgments `recommended` `if:ai`
+- [ ] Human evaluation processes exist for high-stakes or ambiguous outputs `recommended` `if:ai`
+- [ ] Evaluation results are tracked over time to detect trends and regressions `recommended` `if:ai`
+- [ ] New failure modes discovered in production are added to evaluation datasets `recommended` `if:ai`
+- [ ] Model upgrades and prompt changes are evaluated before deployment `core` `if:ai`
+- [ ] Online evaluation continuously monitors production output quality `recommended` `if:ai`
+- [ ] Synthetic eval data generation pipelines exist to scale coverage beyond human-labeled examples `optional` `if:ai`
+- [ ] LLM-as-judge calibration is tracked against a locked human anchor set, with alerts for calibration drift `recommended` `if:ai`
+- [ ] Public benchmarks are used as reference points during model selection, not as primary eval gates `recommended` `if:ai`
+- [ ] Agents are evaluated on full trajectories — end-state verification, tool selection and arguments, step and cost budgets — with repeated trials reporting pass^k `core` `if:agents`
+- [ ] Eval datasets and graders live in the repository, not only in a hosted eval platform `recommended` `if:ai`
+- [ ] A held-out test split is never used for prompt tuning, few-shot selection, or automatic optimization, and release gates report results on it `recommended` `if:ai`
+- [ ] An LLM judge comes from a different model family than the system it grades, or its agreement with human labels on that system's outputs is measured `recommended` `if:ai`
+- [ ] Human-labeled evaluation sets use at least two reviewers per item, with inter-annotator agreement measured and disagreements escalated `recommended` `if:ai`

@@ -114,9 +114,11 @@ See [MAPPING.md](MAPPING.md) for a detailed mapping of every original factor to 
 Use the interactive **[Self-Assessment Tool](assessment.html)** to check your applications against all 20 factors (330+ checklist items). Features:
 
 - **Radar chart** updates in real time as you check off compliance items
-- **Declared coverage** per factor — the share of applicable items you checked. It is a self-assessment, not a measured maturity level
-- **N/A support** — items marked not applicable are left out, and a factor with every item N/A has no score and stays out of the totals
-- **Answers tied to item wording** — when an item is reworded, its answer is kept but marked for review until you confirm it
+- **Scope** — say once what the application has (AI models, agents, MCP, retrieval, personal data, EU market, and so on); items that depend on what it doesn't have are left out
+- **Levels** — every item is `core`, `recommended`, or `optional`. Core coverage is reported on its own, and optional items never count for or against a score
+- **Declared coverage** per factor — the share of applicable core and recommended items you checked. It is a self-assessment, not a measured maturity level
+- **N/A support** — items marked not applicable are left out, and a factor with nothing applicable has no score and stays out of the totals
+- **Answers tied to item wording** — when an item is reworded, its answer is kept but marked for review until you confirm it; an answer whose item was removed is kept and exported, but never moved onto another item
 - **Multiple profiles** — assess each application independently
 - **Export/Import JSON** — save and share assessments per application
 - **Compare mode** — overlay multiple application radars side by side
@@ -125,18 +127,28 @@ Use the interactive **[Self-Assessment Tool](assessment.html)** to check your ap
 
 ## How to Use This Methodology
 
-**For teams building traditional cloud-native apps**: Tiers 1-3 (Factors 1-15) hold the general engineering practices, but some of their checklist items are AI-specific (evaluation suites, prompt-injection defenses, durable agent runtimes); mark those not applicable until you add AI capabilities. Tier 4 factors become relevant at the same point.
+**Reading a checklist.** Every item ends with tags: its level, the condition under which it applies, and whether it is a legal obligation.
 
-**For teams building AI-native applications**: All 20 factors apply. Start with the Foundation tier and build upward.
+| Tag | Meaning |
+|-----|---------|
+| `core` | A rule of the methodology. An application it applies to has a gap until it is met. |
+| `recommended` | The default practice. Skip it only for a reason you can state. |
+| `optional` | Worth doing where the situation calls for it. Never a gap, and left out of coverage. |
+| `if:agents`, `if:rag`, `if:eu`, … | The item applies only to applications with that characteristic. The full list is in [`_data/checklist_tags.yml`](_data/checklist_tags.yml). |
+| `legal:eu`, `legal:br` | A legal obligation in that jurisdiction. The item names the law and article. |
 
-**For disposable and short-lived applications** (internal tools, prototypes, and one-off apps generated largely by AI): scale rigor with lifetime and blast radius, not with how the code was written. A minimum applies regardless — version control (F1), no credentials in code (F4), scoped identity and permissions for anything the app or its agents can touch (F8), and the data-protection rules of F7 when real personal data is involved. The rest becomes mandatory as soon as the app outlives its first purpose, gains users beyond its author, or handles production data.
+**For teams building traditional cloud-native apps**: Tiers 1-3 (Factors 1-15) hold the general engineering practices. Their AI-specific items carry an `if:ai` condition or a narrower one, so they drop out until you add AI capabilities; Tier 4 becomes relevant at the same point. If the team builds with AI coding assistants, the `if:ai-dev` items apply even when the product itself uses no AI.
+
+**For teams building AI-native applications**: All 20 factors apply. Start with the Foundation tier and with the `core` items of each factor, then build upward.
+
+**For disposable and short-lived applications** (internal tools, prototypes, and one-off apps generated largely by AI): scale rigor with lifetime and blast radius, not with how the code was written. A minimum applies regardless — the `core` items on version control (F1), credentials (F4), and identity and permissions for anything the app or its agents can touch (F8), plus the data-protection items of F7 when real personal data is involved. The remaining `core` items become mandatory as soon as the app outlives its first purpose, gains users beyond its author, or handles production data.
 
 **For each factor**, the document covers:
 - **Motivation**: Why this factor exists
 - **What This Replaces**: Mapping to original factors
 - **How AI Changes This**: What's new in the AI era
 - **In Practice**: Concrete guidance and code examples
-- **Compliance Checklist**: Actionable items to verify compliance
+- **Compliance Checklist**: Actionable items to verify compliance, each tagged with its level and the condition under which it applies
 
 ---
 

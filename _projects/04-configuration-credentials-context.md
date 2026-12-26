@@ -67,7 +67,7 @@ Treat init-time config as the default. Promote a value to runtime config only wh
 | Category | Examples | Where it lives | Handling |
 |----------|----------|----------------|----------|
 | **Configuration** | Database URL, feature flags, default model, effort level, max tokens, daily cost budget, rate limits | Environment variables or config files | Changes between environments. Never contains secrets. Safe to log. |
-| **Credentials** | Model-provider API keys, vector-store tokens, database passwords | A secrets manager (Vault, AWS Secrets Manager, GCP Secret Manager, …), mounted or injected at runtime | Never in `.env` files, config maps, or CI logs. Rotated regularly. Audited on access. |
+| **Credentials** | Model-provider API keys, vector-store tokens, database passwords | A secrets manager (Vault, AWS Secrets Manager, GCP Secret Manager, …), mounted or injected at runtime — or no stored secret at all (see Credential Sourcing Order) | Never in plaintext in committed files, images, config maps, or CI logs. Rotated regularly. Audited on access. |
 | **AI context** | Per-task model routing, effort and token limits, fallbacks, safety thresholds, per-user and per-tenant limits | Versioned, reviewed structured files (for example `ai-config.yaml`) | Too structured for flat environment variables. Changes go through review like code. |
 
 A structured AI context file groups settings by task. For each task it names:
@@ -77,6 +77,19 @@ A structured AI context file groups settings by task. For each task it names:
 - **Limits**: timeout and per-request cost limit (Factor 20 defines the full budget hierarchy).
 
 Alongside the tasks, the same file holds the safety thresholds (content-filter sensitivity, PII detection, the score that triggers human review) and the per-user and per-tenant limits.
+
+### Credential Sourcing Order
+
+Take the first option that fits. Each step down needs a reason you can state:
+
+| Order | Mechanism | Rule |
+|-------|-----------|------|
+| 1 | **No stored secret** — workload identity federation (see OIDC and Workload Identity, below) | The default wherever the provider supports it |
+| 2 | **Secrets manager**, injected or mounted at runtime | For credentials that must exist: rotated, and audited on access |
+| 3 | **Ciphertext in Git** — SOPS, Sealed Secrets, or equivalent (Factor 1) | Only where a GitOps flow needs the value in the repository; the decryption key stays in a KMS or in the cluster, never in the repository |
+| Never | Plaintext in source, config files, container images, CI logs, or any Git branch | No exception — including "temporary" values and example files |
+
+Local development follows the same order. A gitignored `.env` file may hold non-secret settings and, at most, a personal, low-privilege, non-production credential — never a shared or production secret (Factor 11: non-production environments hold no production credentials).
 
 ### Environment-Specific Overrides
 Use layered configuration with environment-specific overrides:
@@ -145,18 +158,20 @@ Further reading: Python reference, [The `assert` statement](https://docs.python.
 
 ## Compliance Checklist
 
-- [ ] No credentials (API keys, tokens, passwords) exist in source code or config files
-- [ ] Credentials are managed through a dedicated secrets manager with access auditing
-- [ ] Environment-specific configuration is injected at runtime, not baked into builds
-- [ ] AI model selection and parameters are externalized configuration, not hardcoded
-- [ ] Cost budgets and rate limits are configurable without code changes
-- [ ] Safety thresholds and content filtering settings are configurable per environment
-- [ ] AI configuration files are validated at application startup, including inference parameters against the pinned model's supported set (effort levels; sampling parameters only where the model accepts them)
-- [ ] Configuration changes are auditable (who changed what, when)
-- [ ] Each configuration value is explicitly classified as init-time (immutable for the process lifetime, requires restart to change) or runtime (changeable while the process is live via flag provider, dynamic config service, or hot-reload), and runtime changes are audited with the same rigor as deploys
-- [ ] Local development uses `.env` or equivalent files that are gitignored
-- [ ] Sensitive configuration values are never logged or exposed in error messages
-- [ ] AI service credentials use Workload Identity Federation (OIDC/IRSA/SPIFFE) rather than static API keys wherever the provider supports it
-- [ ] Feature flags for model selection and routing use an OpenFeature-compatible provider, not bespoke flag systems
-- [ ] Sensitive AI context (PII-containing RAG documents, medical/financial data) is encrypted with HSM/KMS-backed keys; encryption keys are never co-located with encrypted data
-- [ ] Encrypted AI data with a long confidentiality lifetime is inventoried, with a crypto-agility plan for post-quantum algorithms (hybrid ML-KEM in transit, PQC-capable KMS/HSM at rest)
+- [ ] No plaintext credentials (API keys, tokens, passwords) exist in source code, config files, container images, or any Git branch `core`
+- [ ] Credentials are managed through a dedicated secrets manager with access auditing `core`
+- [ ] Environment-specific configuration is injected at runtime, not baked into builds `core`
+- [ ] AI model selection and parameters are externalized configuration, not hardcoded `core` `if:ai`
+- [ ] Cost budgets and rate limits are configurable without code changes `recommended` `if:ai`
+- [ ] Safety thresholds and content filtering settings are configurable per environment `recommended` `if:ai`
+- [ ] AI configuration files are validated at application startup, including inference parameters against the pinned model's supported set (effort levels; sampling parameters only where the model accepts them) `recommended` `if:ai`
+- [ ] Configuration changes are auditable (who changed what, when) `recommended`
+- [ ] Each configuration value is explicitly classified as init-time (immutable for the process lifetime, requires restart to change) or runtime (changeable while the process is live via flag provider, dynamic config service, or hot-reload), and runtime changes are audited with the same rigor as deploys `recommended`
+- [ ] Local `.env` or equivalent files are gitignored and hold only non-secret settings or a developer-scoped, non-production credential `core`
+- [ ] Sensitive configuration values are never logged or exposed in error messages `core`
+- [ ] AI service credentials use Workload Identity Federation (OIDC/IRSA/SPIFFE) rather than static API keys wherever the provider supports it `recommended` `if:ai`
+- [ ] Feature flags for model selection and routing use an OpenFeature-compatible provider, not bespoke flag systems `optional` `if:ai`
+- [ ] Sensitive AI context (PII-containing RAG documents, medical/financial data) is encrypted with HSM/KMS-backed keys; encryption keys are never co-located with encrypted data `core` `if:ai`
+- [ ] Encrypted AI data with a long confidentiality lifetime is inventoried, with a crypto-agility plan for post-quantum algorithms (hybrid ML-KEM in transit, PQC-capable KMS/HSM at rest) `recommended` `if:ai`
+- [ ] Secrets stored in Git are ciphertext only (SOPS, Sealed Secrets, or equivalent) with decryption keys held outside the repository, and only where keyless identity or a secrets manager does not fit `core`
+- [ ] Runtime switches (feature flags, routing weights, dynamic config) select only among model, prompt, and parameter combinations that the current release was evaluated with `core` `if:ai`

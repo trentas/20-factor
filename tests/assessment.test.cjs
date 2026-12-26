@@ -125,6 +125,10 @@ function answer(page, factor, indexes, status = "done") {
   page.run(`[${indexes.join(",")}].forEach(i => setAnswer(${factor}, i, ${JSON.stringify(status)}))`);
 }
 
+// Items that count toward coverage when everything is in scope: core and recommended.
+const COUNTED = "i => i.level !== 'optional'";
+const countedIn = (page, factor) => page.run(`FACTOR_BY_NUM.get(${factor}).items.filter(${COUNTED}).length`);
+
 test("the catalog has 20 factors with unique, stable item IDs", () => {
   const page = load();
   const catalog = page.run(`({
@@ -160,7 +164,8 @@ test("a factor whose items are all N/A has no score and stays out of totals", ()
   assert.equal(r.chart, null);
   assert.equal(r.total.naFactors, 1);
   assert.equal(r.total.done, 1);
-  assert.equal(r.total.applicable, page.run("FACTORS.reduce((n, f) => n + f.items.length, 0)") - f1);
+  const counted = page.run(`FACTORS.reduce((n, f) => n + f.items.filter(${COUNTED}).length, 0)`);
+  assert.equal(r.total.applicable, counted - countedIn(page, 1));
 });
 
 test("everything N/A means nothing is scored, not a perfect score", () => {
@@ -176,11 +181,13 @@ test("everything N/A means nothing is scored, not a perfect score", () => {
 test("coverage is a declared percentage, not a maturity level", () => {
   const page = load();
   const f8 = page.run("FACTOR_BY_NUM.get(8).items.length");
+  const counted = countedIn(page, 8);
   const skipped = [1, 4];
+  assert.deepEqual(page.run(`[${skipped}].map(i => FACTOR_BY_NUM.get(8).items[i].level)`), ["core", "core"]);
   answer(page, 8, [...Array(f8).keys()].filter(i => !skipped.includes(i)));
   const r = page.run("({ stats: factorStats(8), badge: badgeText(factorStats(8)) })");
-  assert.equal(r.stats.done, f8 - 2);
-  assert.equal(r.badge, `${Math.round(((f8 - 2) / f8) * 100)}%`);
+  assert.equal(r.stats.done, counted - 2);
+  assert.equal(r.badge, `${Math.round(((counted - 2) / counted) * 100)}%`);
   assert.doesNotMatch(SCRIPT, /Optimized/);
 });
 
@@ -257,32 +264,176 @@ test("legacy saved data is backed up, migrated, and marked for review", () => {
   assert.equal(after.orphaned, 0);
 });
 
-test("a reworded item asks for review; a moved item keeps its answer", () => {
-  const page = load();
-  const item = page.run("FACTOR_BY_NUM.get(14).items[2]");
-  const stored = {
+// Build saved data for one profile from a list of stored answers.
+function savedProfile(answers, extra = {}) {
+  return JSON.stringify({
     schema: 2,
     activeProfile: "p1",
-    profiles: {
-      p1: {
-        name: "App",
-        answers: {
-          // Same wording, recorded when the item sat at another position.
-          [item.id]: { f: 14, i: 7, s: "done", t: item.text },
-          // An earlier wording of the item now at position 3.
-          "0123456789abcdef": { f: 14, i: 3, s: "done", t: "client-side concurrency control" }
-        }
-      }
-    }
-  };
-  const reloaded = load({ storage: { [STORAGE_KEY]: JSON.stringify(stored) } });
-  const r = reloaded.run("({ s2: itemStatus(14, 2), p3: pendingFor(14, 3), stats: factorStats(14) })");
+    profiles: { p1: { name: "App", answers, ...extra } }
+  });
+}
+
+test("a reworded item asks for review; a moved item keeps its answer", () => {
+  const page = load();
+  const [moved, reworded] = page.run("[FACTOR_BY_NUM.get(14).items[2], FACTOR_BY_NUM.get(14).items[5]]");
+  // The same rule in other words, as an earlier checklist might have put it.
+  const earlier = reworded.text.replace(/\buse\b/, "rely on") + " in production";
+  assert.notEqual(earlier, reworded.text + " in production");
+  const reloaded = load({ storage: { [STORAGE_KEY]: savedProfile({
+    // Same wording, recorded when the item sat at another position.
+    [moved.id]: { f: 14, i: 7, s: "done", t: moved.text },
+    // An earlier wording, recorded when the item sat somewhere else too.
+    "0123456789abcdef": { f: 14, i: 9, s: "done", t: earlier }
+  }) } });
+  const r = reloaded.run("({ s2: itemStatus(14, 2), p5: pendingFor(14, 5), p9: pendingFor(14, 9), stats: factorStats(14) })");
   assert.equal(r.s2, "done");
-  assert.equal(r.p3.t, "client-side concurrency control");
+  assert.equal(r.p5.t, earlier, "offered on the item it reads like");
+  assert.equal(r.p9, null, "not on whatever now sits at its old position");
   assert.equal(r.stats.done, 1);
   assert.equal(r.stats.pending, 1);
-  reloaded.run("discardPending(14, 3)");
+  reloaded.run("discardPending(14, 5)");
   assert.equal(reloaded.run("factorStats(14).pending"), 0);
+});
+
+test("an answer for a removed item is not offered on an unrelated one", () => {
+  const reloaded = load({ storage: { [STORAGE_KEY]: savedProfile({
+    "0123456789abcdef": { f: 14, i: 3, s: "done", t: "client-side concurrency control" },
+    "fedcba9876543210": { f: 14, i: 0, s: "na", t: "Carbon-per-request (gCO₂e) is tracked alongside dollar cost, with regional grid factors" }
+  }) } });
+  const r = reloaded.run(`({
+    pending: resolvedFor(db.activeProfile).pending.size,
+    orphaned: resolvedFor(db.activeProfile).orphaned.length,
+    stats: factorStats(14)
+  })`);
+  assert.equal(r.pending, 0);
+  assert.equal(r.orphaned, 2);
+  assert.equal(r.stats.done, 0);
+  assert.equal(r.stats.na, 0);
+  assert.match(reloaded.element("reviewBar").innerHTML, /2 answers refer to items no longer in the checklist/);
+  reloaded.run("exportJSON()");
+  assert.equal(JSON.parse(reloaded.ctx.exported.at(-1)).answers.length, 2, "kept and exported");
+});
+
+test("every item has one level, and its conditions and jurisdictions are in the vocabulary", () => {
+  const page = load();
+  const r = page.run(`({
+    levels: TAGS.levels.map(l => l.key),
+    traits: TAGS.traits.map(t => t.key),
+    laws: TAGS.jurisdictions.map(j => j.key),
+    items: FACTORS.flatMap(f => f.items.map(i => ({ f: f.num, level: i.level, when: i.when, legal: i.legal, text: i.text })))
+  })`);
+  assert.deepEqual(r.levels, ["core", "recommended", "optional"]);
+  for (const item of r.items) {
+    assert.ok(r.levels.includes(item.level), `factor ${item.f}: ${item.text}`);
+    for (const key of item.when) assert.ok(r.traits.includes(key), `unknown condition ${key}`);
+    for (const key of item.legal) assert.ok(r.laws.includes(key), `unknown jurisdiction ${key}`);
+    assert.doesNotMatch(item.text, /`(core|recommended|optional|if:|legal:)[^`]*`\s*$/, "tags are not part of the wording");
+    if (item.legal.length) assert.equal(item.level, "core", `a legal obligation is core: ${item.text}`);
+  }
+  for (const level of r.levels) assert.ok(r.items.some(i => i.level === level), `no ${level} items`);
+  assert.match(html, /id="checklist-tags"/, "factor pages link to the tag guide");
+});
+
+test("optional items can be ticked but stay out of coverage", () => {
+  const page = load();
+  const f = page.run("FACTORS.find(f => f.items.some(i => i.level === 'optional') && f.items.some(i => i.level === 'core')).num");
+  const levels = page.run(`FACTOR_BY_NUM.get(${f}).items.map(i => i.level)`);
+  const optional = levels.flatMap((level, i) => (level === "optional" ? [i] : []));
+  answer(page, f, optional);
+  const ticked = page.run(`factorStats(${f})`);
+  assert.equal(ticked.done, 0);
+  assert.equal(ticked.coverage, 0);
+  assert.equal(ticked.optionalDone, optional.length);
+  assert.equal(ticked.optionalTotal, optional.length);
+  assert.equal(ticked.applicable, levels.length - optional.length);
+
+  // Core items are part of coverage and are also reported on their own.
+  const core = levels.flatMap((level, i) => (level === "core" ? [i] : []));
+  answer(page, f, core);
+  const withCore = page.run(`factorStats(${f})`);
+  assert.equal(withCore.coreCoverage, 1);
+  assert.equal(withCore.done, core.length);
+  assert.ok(withCore.coverage < 1 || core.length === withCore.applicable);
+  assert.match(page.run(`scoreText(factorStats(${f}))`), new RegExp(`core ${core.length}/${core.length}`));
+});
+
+test("items outside the scope are not counted, and their answers survive a scope change", () => {
+  const page = load();
+  answer(page, 13, [0]);
+  const all = page.run("({ f13: factorStats(13), total: totalStats(FACTORS.map(f => f.num)) })");
+  assert.equal(all.f13.done, 1);
+  assert.equal(all.total.outOfScope, 0, "a new profile has everything in scope");
+
+  page.run("setTrait('long-running', false)");
+  const narrowed = page.run("({ f13: factorStats(13), total: totalStats(FACTORS.map(f => f.num)), off: activeProfile().off })");
+  assert.deepEqual(narrowed.off, ["long-running"]);
+  assert.equal(narrowed.f13.outOfScope, narrowed.f13.total, "every Factor 13 item needs long-running runs");
+  assert.equal(narrowed.f13.applicable, 0);
+  assert.equal(narrowed.f13.coverage, null);
+  assert.equal(narrowed.total.done, 0);
+  assert.equal(narrowed.total.applicable, all.total.applicable - all.f13.applicable);
+  assert.match(page.element("summaryBar").innerHTML, /out of scope/);
+  assert.equal(JSON.parse(page.store.get(STORAGE_KEY)).profiles[page.run("db.activeProfile")].off[0], "long-running");
+
+  page.run("setTrait('long-running', true)");
+  assert.equal(page.run("factorStats(13).done"), 1, "the answer was kept");
+});
+
+test("a characteristic is off when something it requires is off", () => {
+  const page = load();
+  const needsAgents = page.run(`FACTORS.flatMap(f => f.items).filter(i => i.when.includes("mcp")).length`);
+  assert.ok(needsAgents > 0);
+  page.run("setTrait('ai', false)");
+  const r = page.run(`({
+    mcp: traitOn("mcp", offSet()),
+    agents: traitOn("agents", offSet()),
+    aiDev: traitOn("ai-dev", offSet()),
+    inScope: FACTORS.flatMap(f => f.items).filter(i => inScope(i, offSet())).map(i => i.when).flat(),
+    off: activeProfile().off
+  })`);
+  assert.equal(r.agents, false);
+  assert.equal(r.mcp, false, "MCP needs agents, which need AI");
+  assert.equal(r.aiDev, true, "building with AI assistants does not depend on the product using AI");
+  assert.deepEqual(r.off, ["ai"], "only what the user switched off is stored");
+  for (const key of ["ai", "agents", "mcp", "rag", "memory", "eu-high-risk"]) {
+    assert.ok(!r.inScope.includes(key), `${key} items left in scope`);
+  }
+  assert.match(page.element("scopePanel").innerHTML, /Needs AI models/);
+});
+
+test("the scope travels with an export, and a malformed scope is rejected", () => {
+  const page = load();
+  page.run("setTrait('payments', false); setTrait('voice', false)");
+  page.run("exportJSON()");
+  const exported = JSON.parse(page.ctx.exported.at(-1));
+  assert.deepEqual(exported.outOfScope, ["payments", "voice"], "in the vocabulary's order");
+
+  assert.equal(page.run(`importFromText(${JSON.stringify(JSON.stringify({ ...exported, name: "Copy" }))})`), true);
+  assert.deepEqual(page.run("activeProfile().off"), exported.outOfScope);
+
+  // A file from before scope existed, and one naming a characteristic this build doesn't know.
+  const { outOfScope, ...older } = exported;
+  assert.equal(page.run(`importFromText(${JSON.stringify(JSON.stringify({ ...older, name: "Older" }))})`), true);
+  assert.deepEqual(page.run("activeProfile().off"), []);
+  assert.equal(page.run(`importFromText(${JSON.stringify(JSON.stringify({ ...exported, name: "Newer", outOfScope: ["voice", "not-a-trait"] }))})`), true);
+  assert.deepEqual(page.run("activeProfile().off"), ["voice"]);
+
+  const before = page.run("profileIds().length");
+  for (const bad of ["voice", [1], ["<script>"], { voice: true }]) {
+    const file = JSON.stringify({ ...exported, name: "Bad scope", outOfScope: bad });
+    assert.equal(page.run(`importFromText(${JSON.stringify(file)})`), false);
+  }
+  assert.equal(page.run("profileIds().length"), before);
+});
+
+test("a saved profile from before scope existed loads with everything in scope", () => {
+  const page = load();
+  const item = page.run("FACTOR_BY_NUM.get(2).items[0]");
+  const reloaded = load({ storage: { [STORAGE_KEY]: savedProfile({ [item.id]: { f: 2, i: 0, s: "done", t: item.text } }) } });
+  assert.deepEqual(reloaded.run("activeProfile().off"), []);
+  assert.equal(reloaded.run("factorStats(2).done"), 1);
+  const junk = load({ storage: { [STORAGE_KEY]: savedProfile({}, { off: ["ai", 7, "nope", "ai"] }) } });
+  assert.deepEqual(junk.run("activeProfile().off"), ["ai"]);
 });
 
 test("comparison keeps profiles, colors, and tooltips aligned through a theme change", () => {
